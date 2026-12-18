@@ -16,6 +16,8 @@ npm start
 
 Open [http://localhost:3001](http://localhost:3001). The server creates `data/basket.sqlite` and seeds the demo coupon on first startup.
 
+In PowerShell, use `npm.cmd` if script execution is restricted. To use port 3000 for the built preview, run `$env:PORT = '3000'; npm.cmd start` and open [http://localhost:3000](http://localhost:3000).
+
 For development, run `npm run api` in one terminal and `npm run dev` in another. Open [http://localhost:5173](http://localhost:5173). Vite proxies API requests to Express on port 3001.
 
 Run the pricing, scheduling and order API checks with `npm test`.
