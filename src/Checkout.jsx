@@ -176,7 +176,7 @@ export function Checkout({ user, onLogin, sessionLoading, lines, change, catalog
         <div className="cart-lines">
           {lines.map(({ product, quantity }) => <div key={product.id} className="cart-line">
             <div><strong>{product.title}</strong><small>{money(product.price)} each</small></div>
-            <Quantity product={product} quantity={quantity} change={busy ? () => {} : change} />
+            <Quantity product={product} quantity={quantity} change={change} disabled={busy} />
           </div>)}
         </div>
         <form className="coupon-field" onSubmit={applyCoupon}>

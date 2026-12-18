@@ -26,15 +26,15 @@ export function ProductImage({ product, className = '', eager = false }) {
         loading={eager ? 'eager' : 'lazy'} decoding="async" onError={() => setFailed(true)} />
 }
 
-export function Quantity({ product, quantity, change }) {
+export function Quantity({ product, quantity, change, disabled = false }) {
   const limit = Math.min(product.stock, maxQuantity)
   return quantity > 0
     ? <div className="quantity">
-        <button aria-label={`Remove one ${product.title}`} onClick={() => change(product.id, -1)}><Minus size={16} /></button>
+        <button aria-label={`Remove one ${product.title}`} disabled={disabled} onClick={() => change(product.id, -1)}><Minus size={16} /></button>
         <span aria-label="Quantity">{quantity}</span>
-        <button aria-label={`Add one ${product.title}`} disabled={quantity >= limit} onClick={() => change(product.id, 1)}><Plus size={16} /></button>
+        <button aria-label={`Add one ${product.title}`} disabled={disabled || quantity >= limit} onClick={() => change(product.id, 1)}><Plus size={16} /></button>
       </div>
-    : <button className="add-button" aria-label={`Add ${product.title} to basket`} disabled={!limit} onClick={() => change(product.id, 1)}>
+    : <button className="add-button" aria-label={`Add ${product.title} to basket`} disabled={disabled || !limit} onClick={() => change(product.id, 1)}>
         {limit ? <><Plus size={17} /> Add</> : 'Sold out'}
       </button>
 }
