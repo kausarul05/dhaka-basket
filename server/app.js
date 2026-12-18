@@ -127,7 +127,10 @@ export function createApp(db, { fetchUpstream, snapshot = [] }) {
 
   app.post('/api/orders', requireUser, async (req, res) => {
     const { requestId, slotId, expectedTotal, address = '' } = req.body ?? {}
-    if (typeof requestId !== 'string' || !/^[\da-f-]{36}$/i.test(requestId) || typeof address !== 'string' || address.trim().length < 10 || address.length > 240) {
+    if (typeof requestId !== 'string' || !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(requestId)) {
+      throw fail(400, 'The order reference is missing or invalid. Please try placing the order again.')
+    }
+    if (typeof address !== 'string' || address.trim().length < 10 || address.length > 240) {
       throw fail(400, 'Enter a delivery address with at least 10 characters.')
     }
     const userId = req.user.user_id
