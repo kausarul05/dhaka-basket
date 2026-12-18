@@ -10,12 +10,14 @@ import { ProductDetail } from './ProductDetail.jsx'
 import { DeliveryPage, Footer, HelpPage } from './Info.jsx'
 import { cancelBasketFlight, flyProductToBasket } from './basketAnimation.js'
 import { maxQuantity } from '../server/rules.js'
+import { savedCatalog } from '../server/snapshot.js'
 import './styles.css'
 import './presentation.css'
 import './shopping.css'
 
 const catalogKey = 'dhaka-basket:catalog'
 const cartKey = 'dhaka-basket:cart'
+const hasSessionKey = 'dhaka-basket:signed-in'
 const pageTitles = {
   '/': 'Dhaka Basket · Grocery delivery',
   '/checkout': 'Checkout · Dhaka Basket',
@@ -27,7 +29,10 @@ const pageTitles = {
 
 function App() {
   const [path, setPath] = useState(location.pathname)
-  const [products, setProducts] = useState(() => readLocal(catalogKey, []))
+  const [products, setProducts] = useState(() => {
+    const previous = readLocal(catalogKey, [])
+    return Array.isArray(previous) && previous.length ? previous : savedCatalog
+  })
   const [cart, setCart] = useState(() => readLocal(cartKey, {}))
   const [catalogView, setCatalogView] = useState(initialCatalogView)
   const [basketOpen, setBasketOpen] = useState(false)
@@ -52,9 +57,10 @@ function App() {
     setCatalogError('')
     try {
       const latest = await api('/products')
+      if (!Array.isArray(latest) || !latest.length) throw new Error('Catalog unavailable')
       setProducts(latest)
-    } catch (error) {
-      setCatalogError(error.message)
+    } catch {
+      setCatalogError('You’re viewing a saved catalog. We couldn’t refresh prices and availability just now.')
     } finally {
       setCatalogLoading(false)
     }
@@ -81,10 +87,15 @@ function App() {
     addEventListener('popstate', onPopState)
     refreshCatalog()
     api('/session', undefined, { signal: controller.signal }).then(profile => {
-      if (!controller.signal.aborted) setUser(profile)
+      if (!controller.signal.aborted) {
+        setUser(profile)
+        writeLocal(hasSessionKey, true)
+      }
     }).catch(error => {
-      if (!controller.signal.aborted && error.status !== 401) {
-        setHeaderError('Could not restore your session. You can sign in again.')
+      if (controller.signal.aborted) return
+      if (error.status === 401) writeLocal(hasSessionKey, false)
+      else if (readLocal(hasSessionKey, false)) {
+        setHeaderError('We couldn’t check your sign-in. You can keep browsing and try signing in again.')
       }
     }).finally(() => {
       if (!controller.signal.aborted) setSessionLoading(false)
@@ -156,6 +167,7 @@ function App() {
     setSessionLoading(false)
     setHeaderError('')
     setUser(profile)
+    writeLocal(hasSessionKey, Boolean(profile))
   }, [])
 
   async function logout() {

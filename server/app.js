@@ -8,10 +8,10 @@ const slotCapacity = 3
 const sessionAge = 7 * 24 * 60 * 60 * 1000
 const cookieOptions = { httpOnly: true, sameSite: 'strict', path: '/api' }
 const hashToken = token => createHash('sha256').update(token).digest('hex')
-const fail = (status, message, code) => Object.assign(new Error(message), { status, code })
+const fail = (status, message, code) => Object.assign(new Error(message), { status, code, userFacing: true })
 const displayOrder = row => ({ id: row.id, createdAt: row.created_at, ...JSON.parse(row.details) })
 
-export function createApp(db, { fetchUpstream, snapshot = [] }) {
+export function createApp(db, { fetchUpstream, snapshot = [], secureCookies = false }) {
   const app = express()
   app.disable('x-powered-by')
   app.use('/api', express.json({ limit: '24kb' }))
@@ -22,19 +22,28 @@ export function createApp(db, { fetchUpstream, snapshot = [] }) {
 
   const getCatalog = createCatalog(db, fetchUpstream, snapshot)
   const bundledProducts = new Map(snapshot.map(product => [product.id, product]))
-  const session = db.prepare('SELECT user_id, first_name FROM sessions WHERE token_hash = ? AND expires_at > ?')
-  const coupon = db.prepare('SELECT percent FROM coupons WHERE code = ?')
-  const countBookings = db.prepare('SELECT COUNT(*) AS count FROM orders WHERE slot_id = ?')
-  const previousOrder = db.prepare('SELECT * FROM orders WHERE user_id = ? AND request_id = ?')
-  const insertOrder = db.prepare('INSERT INTO orders (user_id, request_id, slot_id, created_at, details) VALUES (?, ?, ?, ?, ?)')
+  const session = db?.prepare('SELECT user_id, first_name FROM sessions WHERE token_hash = ? AND expires_at > ?')
+  const coupon = db?.prepare('SELECT percent FROM coupons WHERE code = ?')
+  const countBookings = db?.prepare('SELECT slot_id, COUNT(*) AS count FROM orders WHERE slot_id >= ? GROUP BY slot_id')
+  const previousOrder = db?.prepare('SELECT * FROM orders WHERE user_id = ? AND request_id = ?')
+  const insertOrder = db?.prepare(`
+    INSERT INTO orders (user_id, request_id, slot_id, created_at, details)
+    SELECT ?, ?, ?, ?, ?
+    WHERE julianday(?) >= julianday('now', '+2 hours')
+      AND (SELECT COUNT(*) FROM orders WHERE slot_id = ?) < ?
+    ON CONFLICT (user_id, request_id) DO NOTHING
+    RETURNING *
+  `)
 
   function tokenOf(req) {
     return /(?:^|;\s*)basket_session=([\da-f]{64})(?:;|$)/.exec(req.headers.cookie ?? '')?.[1]
   }
 
-  function requireUser(req, _res, next) {
+  async function requireUser(req, _res, next) {
     const token = tokenOf(req)
-    const user = token && session.get(hashToken(token), Date.now())
+    if (!token) throw fail(401, 'Sign in to continue.')
+    if (!session) throw fail(503, 'We couldn’t check your sign-in. Please try again shortly.')
+    const user = await session.get(hashToken(token), Date.now())
     if (!user) throw fail(401, 'Sign in to continue.')
     req.user = user
     next()
@@ -58,7 +67,8 @@ export function createApp(db, { fetchUpstream, snapshot = [] }) {
       return { id: product.id, title: product.title, price: product.price, quantity }
     })
     const normalizedCode = code.trim().toUpperCase()
-    const offer = normalizedCode && coupon.get(normalizedCode)
+    if (normalizedCode && !coupon) throw fail(503, 'We couldn’t check that coupon. Please try again shortly.')
+    const offer = normalizedCode && await coupon.get(normalizedCode)
     if (normalizedCode && !offer) throw fail(422, 'This coupon code is unavailable.')
     const subtotal = lines.reduce((total, item) => total + item.price * item.quantity, 0)
     return { lines, code: normalizedCode, percent: offer?.percent ?? 0, ...totals(subtotal, offer?.percent) }
@@ -83,6 +93,7 @@ export function createApp(db, { fetchUpstream, snapshot = [] }) {
     if (typeof username !== 'string' || !username.trim() || typeof password !== 'string' || !password || username.length > 100 || password.length > 200) {
       throw fail(400, 'Enter your username and password.')
     }
+    if (!db) throw fail(503, 'Sign-in is temporarily unavailable. Please try again shortly.')
     let response
     try {
       response = await fetchUpstream('/auth/login', {
@@ -95,39 +106,45 @@ export function createApp(db, { fetchUpstream, snapshot = [] }) {
     }
     if ([400, 401, 403].includes(response.status)) throw fail(401, 'Username or password is incorrect.')
     if (!response.ok) throw fail(503, 'The sign-in service is temporarily unavailable. Please try again.')
-    const profile = await response.json()
+    const profile = await response.json().catch(() => null)
+    if (!profile) throw fail(502, 'Sign-in is temporarily unavailable. Please try again shortly.')
     if (!Number.isSafeInteger(profile.id) || typeof profile.firstName !== 'string' || !profile.accessToken) {
       throw fail(502, 'The sign-in service returned an unexpected response.')
     }
 
     const oldToken = tokenOf(req)
-    if (oldToken) db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hashToken(oldToken))
+    if (oldToken) await db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hashToken(oldToken))
     const token = randomBytes(32).toString('hex')
     const now = Date.now()
-    db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(now)
-    db.prepare('INSERT INTO sessions VALUES (?, ?, ?, ?)').run(hashToken(token), profile.id, profile.firstName, now + sessionAge)
-    res.cookie('basket_session', token, { ...cookieOptions, secure: req.secure, maxAge: sessionAge })
+    await db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(now)
+    await db.prepare('INSERT INTO sessions VALUES (?, ?, ?, ?)').run(hashToken(token), profile.id, profile.firstName, now + sessionAge)
+    res.cookie('basket_session', token, { ...cookieOptions, secure: secureCookies || req.secure, maxAge: sessionAge })
     res.json({ id: profile.id, firstName: profile.firstName })
   })
 
   app.get('/api/session', requireUser, (req, res) => res.json({ id: req.user.user_id, firstName: req.user.first_name }))
 
-  app.post('/api/logout', (req, res) => {
+  app.post('/api/logout', async (req, res) => {
     const token = tokenOf(req)
-    if (token) db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hashToken(token))
-    res.clearCookie('basket_session', { ...cookieOptions, secure: req.secure }).sendStatus(204)
+    if (token && !db) throw fail(503, 'We couldn’t sign you out. Please try again shortly.')
+    if (token) await db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hashToken(token))
+    res.clearCookie('basket_session', { ...cookieOptions, secure: secureCookies || req.secure }).sendStatus(204)
   })
 
-  app.get('/api/slots', (_req, res) => {
-    res.json(deliveryWindows().map(window => ({
-      ...window, available: Math.max(0, slotCapacity - countBookings.get(window.id).count),
+  app.get('/api/slots', async (_req, res) => {
+    if (!countBookings) throw fail(503, 'We couldn’t load delivery times. Please try again shortly.')
+    const windows = deliveryWindows()
+    if (!windows.length) return res.json([])
+    const bookings = new Map((await countBookings.all(windows[0].id)).map(row => [row.slot_id, row.count]))
+    res.json(windows.map(window => ({
+      ...window, available: Math.max(0, slotCapacity - (bookings.get(window.id) ?? 0)),
     })))
   })
 
   app.post('/api/coupons/validate', async (req, res) => res.json(await quote(req.body)))
 
-  app.get('/api/orders', requireUser, (req, res) => {
-    const orders = db.prepare('SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC').all(req.user.user_id)
+  app.get('/api/orders', requireUser, async (req, res) => {
+    const orders = await db.prepare('SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC').all(req.user.user_id)
     res.json(orders.map(displayOrder))
   })
 
@@ -140,7 +157,7 @@ export function createApp(db, { fetchUpstream, snapshot = [] }) {
       throw fail(400, 'Enter a delivery address with at least 10 characters.')
     }
     const userId = req.user.user_id
-    const existing = previousOrder.get(userId, requestId)
+    const existing = await previousOrder.get(userId, requestId)
     if (existing) return res.json(displayOrder(existing))
     const pricing = await quote(req.body)
     if (expectedTotal !== undefined && expectedTotal !== pricing.total) {
@@ -148,28 +165,16 @@ export function createApp(db, { fetchUpstream, snapshot = [] }) {
     }
     if (!pricing.meetsMinimum) throw fail(422, `Your items must total at least ৳${minimumOrder} after discounts.`)
 
-    db.exec('BEGIN IMMEDIATE')
-    let order
-    let created = false
-    try {
-      order = previousOrder.get(userId, requestId)
-      if (!order) {
-        const window = deliveryWindows().find(candidate => candidate.id === slotId)
-        if (!window || countBookings.get(window.id).count >= slotCapacity) {
-          throw fail(409, 'That delivery window filled up or expired. Choose another time.', 'SLOT_UNAVAILABLE')
-        }
-        const date = new Date().toISOString()
-        const details = { ...pricing, slot: window, address: address.trim() }
-        const { lastInsertRowid } = insertOrder.run(userId, requestId, window.id, date, JSON.stringify(details))
-        order = { id: lastInsertRowid, created_at: date, details: JSON.stringify(details) }
-        created = true
-      }
-      db.exec('COMMIT')
-    } catch (error) {
-      db.exec('ROLLBACK')
-      throw error
+    const window = deliveryWindows().find(candidate => candidate.id === slotId)
+    if (window) {
+      const date = new Date().toISOString()
+      const details = { ...pricing, slot: window, address: address.trim() }
+      const order = await insertOrder.get(userId, requestId, window.id, date, JSON.stringify(details), window.id, window.id, slotCapacity)
+      if (order) return res.status(201).json(displayOrder(order))
     }
-    res.status(created ? 201 : 200).json(displayOrder(order))
+    const retry = await previousOrder.get(userId, requestId)
+    if (retry) return res.json(displayOrder(retry))
+    throw fail(409, 'That delivery window filled up or expired. Choose another time.', 'SLOT_UNAVAILABLE')
   })
 
   app.use('/api', (_req, res) => res.status(404).json({ message: 'API endpoint not found.' }))
@@ -180,11 +185,9 @@ export function createApp(db, { fetchUpstream, snapshot = [] }) {
     if (error.type === 'entity.too.large') {
       return res.status(413).json({ message: 'The request is too large. Please review your cart and try again.' })
     }
-    if (!error.status) console.error(error)
-    res.status(error.status ?? 500).json({
-      message: error.status ? error.message : 'Something went wrong. Please try again.',
-      code: error.code,
-    })
+    if (error.userFacing) return res.status(error.status).json({ message: error.message, code: error.code })
+    console.error(error)
+    res.status(500).json({ message: 'We couldn’t complete that request. Please try again shortly.' })
   })
   return app
 }

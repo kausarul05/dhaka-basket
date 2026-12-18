@@ -4,6 +4,8 @@ import { once } from 'node:events'
 import { randomUUID } from 'node:crypto'
 import { createApp } from './app.js'
 import { openDatabase } from './database.js'
+import { createClient } from '@libsql/client'
+import { prepareHostedDatabase } from './hostedDatabase.js'
 import { deliveryWindows, totals } from './rules.js'
 
 test('minimum and free-delivery thresholds use discounted merchandise', () => {
@@ -22,8 +24,7 @@ test('Dhaka slots accept the exact cutoff and end by 10 PM', () => {
   assert.equal(after[0].id, '2026-12-19T03:00:00.000Z')
 })
 
-test('order API enforces eligibility, capacity, retry safety and account ownership', async t => {
-  const db = openDatabase(':memory:')
+async function checkOrderApi(t, db) {
   const fakeUpstream = async (path, options) => {
     if (path === '/auth/login') {
       const { username } = JSON.parse(options.body)
@@ -89,4 +90,11 @@ test('order API enforces eligibility, capacity, retry safety and account ownersh
   assert.equal((await created.json()).id, (await retry.json()).id)
   assert.equal((await (await request('/orders', firstCookie)).json()).length, 4)
   assert.deepEqual(await (await request('/orders', otherCookie)).json(), [])
+}
+
+test('order and catalog rules hold with local SQLite', t => checkOrderApi(t, openDatabase(':memory:')))
+
+test('order and catalog rules hold through the libSQL adapter', async t => {
+  const db = await prepareHostedDatabase(createClient({ url: 'file::memory:' }))
+  await checkOrderApi(t, db)
 })

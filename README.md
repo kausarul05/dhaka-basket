@@ -22,6 +22,14 @@ For development, run `npm run api` in one terminal and `npm run dev` in another.
 
 Run the pricing, scheduling and order API checks with `npm test`.
 
+## Deploy on Vercel
+
+Import this repository using the Vite preset. The root `api/` directory connects the Express routes to Vercel Functions, and `vercel.json` builds the storefront into `dist`.
+
+In the project's **Storage** tab, connect a [Turso Cloud SQLite database](https://vercel.com/marketplace/tursocloud) to the **Production** environment, then redeploy. The integration supplies the server-only variables `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`. The server creates its tables and demo coupon when it first connects. Keep these variables in Vercel and out of Git.
+
+Verify that `/api/products` returns groceries and `/api/slots` returns delivery windows. Then sign in with the demo account, place a test order, and verify the receipt in **My Orders** after refreshing. Browsing can use the bundled catalog while the API is temporarily unavailable. Local development continues to use the SQLite file under `data/`.
+
 ## Try a demo order
 
 1. Open **Apple** to see its product details, then add one Apple and one Eggs. Use **Basket** to review the items and continue to checkout. On mobile, the fixed **Checkout** button also opens checkout directly.
