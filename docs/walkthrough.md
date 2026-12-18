@@ -27,3 +27,8 @@ Confirmation দেখিয়ে page refresh করো। `GET /api/orders` brow
 ## Submission
 
 Reviewed code public GitHub repo-তে push করো, তারপর brief-এর Google Form-এ repo link দাও। Walkthrough-এর আগে demo account দিয়ে একবার sign in আর order flow চালিয়ে দেখো।
+
+## Demo-র আগে দুইটা edge case দেখো
+
+- Apple + Eggs-এ `FRESH10` দিলে ৳598 subtotal থেকে ৳59 discount হয়। Merchandise ৳539, delivery ৳60, মোট ৳599।
+- Basket-এ শুধু একটা Eggs রেখে coupon apply করলে merchandise ৳500-এর নিচে থাকে। Checkout কত টাকা কম বলে এবং order button disabled থাকে। Apple যোগ করে দেখো checkout আবার চালু হয়।
