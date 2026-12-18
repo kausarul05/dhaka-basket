@@ -4,6 +4,8 @@
 
 Storefront-এ আগে search আর category filter দেখাও। `src/main.jsx` প্রথমে localStorage থেকে আগের catalog দেখায়, তারপর `GET /api/products` দিয়ে নতুন data নেয়। টাইপ করার সময় `src/Store.jsx` cache থেকে match দেখায়। ৩৫০ms থামলে `GET /api/products?q=...` চলে। Typing আবার শুরু হলে আগের request cancel হয়। Express-এর search আর browser-এর cached preview-তে একই matching function আছে।
 
+Apple খুলে product details দেখাও। `src/ProductDetail.jsx` catalog থেকেই description, দাম আর related products পায়। Link refresh করলেও route কাজ করে, আর Back চাপলে আগের search থাকে। Header-এর Basket খুলে quantity বদলাও। `src/BasketDrawer.jsx` native dialog ব্যবহার করে, তাই keyboard দিয়ে focus, Escape আর checkout navigation দেখাতে পারবে।
+
 ## 2. Cart আর checkout দেখাও
 
 একটা Apple আর একটা Eggs add করে checkout খোলো। `src/main.jsx`-এর `change` quantity update করে, আর cart localStorage-এ save হয়। `src/Checkout.jsx`-এ sign-in, address, slot এবং order summary এক পেজে আছে। Frontend `server/rules.js` থেকে একই `totals` function দিয়ে estimate দেখায়। Order submit করলে server product ID দিয়ে price আবার বের করে।

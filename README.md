@@ -1,6 +1,6 @@
 # Dhaka Basket
 
-A mobile-first grocery storefront for Dhaka. Customers can search the grocery catalog, build a basket, choose a delivery window, and revisit confirmed orders. Delivery and Help pages explain the booking rules, fees, and coupons.
+A mobile-first grocery storefront for Dhaka. Customers can search the catalog, open a shareable product page, review a basket, choose a delivery window, and revisit confirmed orders.
 
 **Stack** · React, Vite, Express and SQLite via Node's built-in `node:sqlite`.
 
@@ -24,7 +24,7 @@ Run the pricing, scheduling and order API checks with `npm test`.
 
 ## Try a demo order
 
-1. Add one **Apple** and one **Eggs** to the basket, then open checkout.
+1. Open **Apple** to see its product details, then add one Apple and one Eggs. Use **Basket** to review the items and continue to checkout. On mobile, the fixed **Checkout** button also opens checkout directly.
 2. Select **Sign in with demo account**. It signs in through DummyJSON using the public `emilys` / `emilyspass` account. An internet connection is required. Use a fictional address for the demo.
 3. Apply **FRESH10**, enter a Dhaka address and choose an available delivery window.
 4. Place the order. **My Orders** displays the confirmation, delivery window, items and total. Refresh to verify that the order is saved.
@@ -35,6 +35,8 @@ Run the pricing, scheduling and order API checks with `npm test`.
 | --- | --- | --- |
 | [![Storefront with search, categories and product cards](docs/storefront.png)](docs/storefront.png) | <img src="docs/mobile-checkout.png" alt="Checkout with delivery windows and basket totals on a phone" width="240"> | [Order history and receipt](docs/my-orders.png) |
 
+[Product detail with related groceries](docs/product-detail.png) · [Mobile basket review](docs/basket-review.png)
+
 ## Decisions
 
 - **BDT conversion.** I assumed a fixed demo rate of ৳120 per USD and rounded each item to the nearest taka. Prices stay predictable and the same catalog prices reach both the frontend and the order API.
@@ -43,6 +45,7 @@ Run the pricing, scheduling and order API checks with `npm test`.
 - **Slot capacity and retries.** Each window has three bookings. Full windows appear disabled. The order API rechecks the slot and inserts the booking inside one SQLite transaction. If another customer fills the slot first, checkout retains the basket and asks for another window. Retrying the same request ID returns the existing order.
 - **Slow connections.** The browser shows its last loaded grocery catalog immediately and refreshes it in the background. Search previews cached matches while typing and sends one request after a 350 ms pause. The browser cancels older lookup requests, and Express searches its cached grocery catalog. Sorting and category filters run locally. The hero uses a responsive WebP of about 26 KB on phones, and product images load lazily and reserve their space to reduce layout shifts.
 - **Checkout.** The basket survives reloads. Sign-in, address, delivery time and totals are on one page, with a visible progress checklist and a fixed total and order button on phones. The customer explicitly selects a slot. The order API recalculates totals from product IDs and quantities and asks for review if the displayed price changed. Cash on delivery is the assumed payment flow.
+- **Product details and basket review.** Each grocery has a shareable URL, a copy-link action, and related items from the cached DummyJSON catalog. Returning to the store retains the current search and filters. Customers can adjust quantities in a keyboard-accessible side panel on desktop or bottom sheet on mobile. The mobile checkout shortcut goes directly to checkout.
 - **Basket feedback.** An add action updates quantity in place, animates the product image to the basket and confirms the change on the product card. With reduced motion enabled, the quantity, basket count and confirmation update immediately. Keyboard focus stays on the quantity control. In checkout, each line keeps its quantity beneath the product name and its extended price on the right.
 - **Identity.** Express validates credentials through DummyJSON and issues an HTTP-only session cookie. SQLite queries order history by authenticated user ID. The provided DummyJSON accounts are shared demo identities, so demo order history is visible to anyone using the same credentials on that installation.
 - **With more time.** I would time first-time and returning checkout on a throttled connection, validate delivery addresses against a Dhaka service map, and add stock reservations and order status updates.
