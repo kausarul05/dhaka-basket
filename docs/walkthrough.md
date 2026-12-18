@@ -2,7 +2,7 @@
 
 ## 1. Catalog থেকে শুরু করো
 
-Storefront-এ আগে search আর category filter দেখাও। তারপর `src/main.jsx`-এর `refreshCatalog` থেকে follow করো। React প্রথমে localStorage থেকে আগের catalog দেখায়, তারপর `GET /api/products` দিয়ে নতুন data নেয়। `server/catalog.js` DummyJSON groceries fetch করে, BDT price বানায় এবং SQLite-এ cache করে। `src/Store.jsx` ইতিমধ্যে পাওয়া data-তে search করে, তাই প্রতিটি keystroke-এ network request লাগে না।
+Storefront-এ আগে search আর category filter দেখাও। `src/main.jsx` প্রথমে localStorage থেকে আগের catalog দেখায়, তারপর `GET /api/products` দিয়ে নতুন data নেয়। টাইপ করার সময় `src/Store.jsx` cache থেকে match দেখায়। ৩৫০ms থামলে `GET /api/products?q=...` চলে। Typing আবার শুরু হলে আগের request cancel হয়। Express-এর search আর browser-এর cached preview-তে একই matching function আছে।
 
 ## 2. Cart আর checkout দেখাও
 

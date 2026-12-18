@@ -25,15 +25,15 @@ Run the pricing, scheduling and order API checks with `npm test`.
 ## Try a demo order
 
 1. Add one **Apple** and one **Eggs** to the basket, then open checkout.
-2. Use **Fill demo credentials**, then **Sign in**. The public DummyJSON account is `emilys` / `emilyspass`. DummyJSON sign-in requires an internet connection. Use a fictional address for the demo.
+2. Select **Sign in with demo account**. It signs in through DummyJSON using the public `emilys` / `emilyspass` account. An internet connection is required. Use a fictional address for the demo.
 3. Apply **FRESH10**, enter a Dhaka address and choose an available delivery window.
 4. Place the order. **My Orders** displays the confirmation, delivery window, items and total. Refresh to verify that the order is saved.
 
 ## Screenshots
 
-| Storefront | Checkout on mobile |
-| --- | --- |
-| [![Storefront with search, categories and product cards](docs/storefront.png)](docs/storefront.png) | <img src="docs/mobile-checkout.png" alt="Checkout with delivery windows and basket totals on a phone" width="240"> |
+| Storefront | Checkout on mobile | My Orders |
+| --- | --- | --- |
+| [![Storefront with search, categories and product cards](docs/storefront.png)](docs/storefront.png) | <img src="docs/mobile-checkout.png" alt="Checkout with delivery windows and basket totals on a phone" width="240"> | [Order history and receipt](docs/my-orders.png) |
 
 ## Decisions
 
@@ -41,9 +41,9 @@ Run the pricing, scheduling and order API checks with `npm test`.
 - **Minimum and delivery.** I apply both thresholds to the merchandise subtotal after the coupon. Exactly ৳500 qualifies. Exactly ৳1,500 still incurs the assumed ৳60 delivery fee. Free delivery starts at ৳1,501. If a coupon pushes the basket below ৳500, the checkout shows how much more is needed and lets the customer add products or remove the coupon.
 - **Delivery windows.** I assumed one-hour windows from 9 AM to 10 PM in Dhaka and a seven-calendar-day booking horizon. The first eligible window starts at least two hours after the current server time. A window can finish at 10 PM. If today's windows have passed the cutoff, checkout offers the next eligible day.
 - **Slot capacity and retries.** Each window has three bookings. Full windows appear disabled. The order API rechecks the slot and inserts the booking inside one SQLite transaction. If another customer fills the slot first, checkout retains the basket and asks for another window. Retrying the same request ID returns the existing order.
-- **Slow connections.** The browser shows its last loaded grocery catalog immediately and refreshes it in the background, so search, sorting and filters run locally. Express caches successful DummyJSON catalog responses for 30 minutes and can use the last successful response or the bundled snapshot when DummyJSON is slow. The hero uses a responsive WebP of about 26 KB on phones. Product images load lazily and reserve their space to reduce layout shifts. Loading, empty and retry states cover the catalog, sign-in, windows and order history.
+- **Slow connections.** The browser shows its last loaded grocery catalog immediately and refreshes it in the background. Search previews cached matches while typing and sends one request after a 350 ms pause. The browser cancels older lookup requests, and Express searches its cached grocery catalog. Sorting and category filters run locally. The hero uses a responsive WebP of about 26 KB on phones, and product images load lazily and reserve their space to reduce layout shifts.
 - **Checkout.** The basket survives reloads. Sign-in, address, delivery time and totals are on one page, with a visible progress checklist and a fixed total and order button on phones. The customer explicitly selects a slot. The order API recalculates totals from product IDs and quantities and asks for review if the displayed price changed. Cash on delivery is the assumed payment flow.
-- **Basket feedback.** An add action updates the quantity in place and confirms the change on the product card, basket count and confirmation message. These transitions use opacity and transforms. Reduced motion leaves the updated state visible, and keyboard focus stays on the quantity control. In checkout, each line keeps its quantity beneath the product name and its extended price on the right.
+- **Basket feedback.** An add action updates quantity in place, animates the product image to the basket and confirms the change on the product card. With reduced motion enabled, the quantity, basket count and confirmation update immediately. Keyboard focus stays on the quantity control. In checkout, each line keeps its quantity beneath the product name and its extended price on the right.
 - **Identity.** Express validates credentials through DummyJSON and issues an HTTP-only session cookie. SQLite queries order history by authenticated user ID. The provided DummyJSON accounts are shared demo identities, so demo order history is visible to anyone using the same credentials on that installation.
 - **With more time.** I would time first-time and returning checkout on a throttled connection, validate delivery addresses against a Dhaka service map, and add stock reservations and order status updates.
 
@@ -51,7 +51,7 @@ Run the pricing, scheduling and order API checks with `npm test`.
 
 | Method | Route | Purpose |
 | --- | --- | --- |
-| GET | `/api/products` | DummyJSON groceries with BDT prices |
+| GET | `/api/products` | DummyJSON groceries with BDT prices, with an optional `q` search parameter |
 | POST | `/api/login` | Validate DummyJSON credentials and start a basket session |
 | GET / POST | `/api/session` / `/api/logout` | Read or end the basket session |
 | GET | `/api/slots` | Return eligible windows and remaining booking capacity |
