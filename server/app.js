@@ -20,6 +20,7 @@ export function createApp(db, { fetchUpstream, snapshot = [] }) {
   })
 
   const getCatalog = createCatalog(db, fetchUpstream, snapshot)
+  const bundledImages = new Map(snapshot.map(product => [product.id, product.thumbnail]))
   const session = db.prepare('SELECT user_id, first_name FROM sessions WHERE token_hash = ? AND expires_at > ?')
   const coupon = db.prepare('SELECT percent FROM coupons WHERE code = ?')
   const countBookings = db.prepare('SELECT COUNT(*) AS count FROM orders WHERE slot_id = ?')
@@ -63,7 +64,11 @@ export function createApp(db, { fetchUpstream, snapshot = [] }) {
   }
 
   app.get('/api/products', async (_req, res) => {
-    res.json(await getCatalog())
+    const catalog = await getCatalog()
+    res.json(catalog.map(product => ({
+      ...product,
+      thumbnail: bundledImages.get(product.id) === product.thumbnail ? '/images/' + product.id + '.webp' : product.thumbnail,
+    })))
   })
 
   app.post('/api/login', async (req, res) => {
@@ -95,10 +100,10 @@ export function createApp(db, { fetchUpstream, snapshot = [] }) {
     db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(now)
     db.prepare('INSERT INTO sessions VALUES (?, ?, ?, ?)').run(hashToken(token), profile.id, profile.firstName, now + sessionAge)
     res.cookie('basket_session', token, { ...cookieOptions, secure: req.secure, maxAge: sessionAge })
-    res.json({ firstName: profile.firstName })
+    res.json({ id: profile.id, firstName: profile.firstName })
   })
 
-  app.get('/api/session', requireUser, (req, res) => res.json({ firstName: req.user.first_name }))
+  app.get('/api/session', requireUser, (req, res) => res.json({ id: req.user.user_id, firstName: req.user.first_name }))
 
   app.post('/api/logout', (req, res) => {
     const token = tokenOf(req)
@@ -120,7 +125,7 @@ export function createApp(db, { fetchUpstream, snapshot = [] }) {
   })
 
   app.post('/api/orders', requireUser, async (req, res) => {
-    const { requestId, slotId, address = '' } = req.body ?? {}
+    const { requestId, slotId, expectedTotal, address = '' } = req.body ?? {}
     if (typeof requestId !== 'string' || !/^[\da-f-]{36}$/i.test(requestId) || typeof address !== 'string' || address.trim().length < 10 || address.length > 240) {
       throw fail(400, 'Enter a delivery address with at least 10 characters.')
     }
@@ -129,6 +134,9 @@ export function createApp(db, { fetchUpstream, snapshot = [] }) {
     if (existing) return res.json(displayOrder(existing))
     const pricing = await quote(req.body)
     if (!pricing.meetsMinimum) throw fail(422, `Your items must total at least ৳${minimumOrder} after discounts.`)
+    if (expectedTotal !== undefined && expectedTotal !== pricing.total) {
+      throw fail(409, 'Your basket price changed. Review your updated total before placing the order.', 'PRICE_CHANGED')
+    }
 
     db.exec('BEGIN IMMEDIATE')
     let order
