@@ -19,5 +19,12 @@ if (existsSync(dist)) {
   app.get(['/checkout', '/orders', '/login'], (_req, res) => res.sendFile('index.html', { root: dist }))
 }
 const port = Number(process.env.PORT ?? 3001)
-app.listen(port, '127.0.0.1', () => console.log(`Dhaka Basket API listening at http://localhost:${port}`))
+app.listen(port, '127.0.0.1', error => {
+  if (error) {
+    console.error(`Could not start Dhaka Basket on port ${port}: ${error.message}`)
+    process.exitCode = 1
+    return
+  }
+  console.log(`Dhaka Basket API listening at http://localhost:${port}`)
+})
 
