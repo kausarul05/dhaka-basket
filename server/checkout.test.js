@@ -30,7 +30,7 @@ test('order API enforces eligibility, capacity, retry safety and account ownersh
       return Response.json({ id: username === 'first' ? 1 : 2, firstName: username, accessToken: 'fixture' })
     }
     return Response.json({ products: [
-      { id: 1, title: 'Rice', price: 5, stock: 20 },
+      { id: 1, title: 'Rice', price: 5, stock: 20, tags: ['grains'] },
       { id: 2, title: 'Eggs', price: 4.5, stock: 20 },
     ] })
   }
@@ -43,6 +43,12 @@ test('order API enforces eligibility, capacity, retry safety and account ownersh
     headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) },
     body: body && JSON.stringify(body),
   })
+
+  const matches = await (await request('/products?q=RICE%20grains')).json()
+  assert.deepEqual(matches.map(product => product.id), [1])
+  assert.equal(matches[0].price, 600)
+  assert.deepEqual(await (await request('/products?q=unavailable')).json(), [])
+  assert.equal((await request('/products?q=rice&q=eggs')).status, 400)
 
   assert.equal((await request('/orders')).status, 401)
   const login = await request('/login', null, { username: 'first', password: 'example' })

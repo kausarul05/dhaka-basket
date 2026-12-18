@@ -1,6 +1,8 @@
-import React, { useLayoutEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Apple, ArrowDownUp, ArrowRight, Beef, Check, ChevronDown, Clock3, Coffee, Drumstick, Egg, Fish, Grid2X2, MapPin, Milk, Minus, Package, Plus, Search, ShoppingBasket, Sprout, TicketPercent, Truck, Wallet, X } from 'lucide-react'
 import { freeDeliveryAbove, maxQuantity, minimumOrder } from '../server/rules.js'
+import { maxSearchLength, searchProducts } from '../server/productSearch.js'
+import { api } from './api.js'
 
 const bdt = new Intl.NumberFormat('en-BD')
 export const money = amount => '৳' + bdt.format(amount)
@@ -45,11 +47,11 @@ export function Quantity({ product, quantity, change, disabled = false }) {
           change(product.id, -1)
         }}><Minus size={16} /></button>
         <span className="quantity-value" key={quantity} aria-label="Quantity">{quantity}</span>
-        <button ref={add} aria-label={`Add one ${product.title}`} disabled={disabled || quantity >= limit} onClick={() => change(product.id, 1)}><Plus size={16} /></button>
+        <button ref={add} aria-label={`Add one ${product.title}`} disabled={disabled || quantity >= limit} onClick={event => change(product.id, 1, event.currentTarget)}><Plus size={16} /></button>
       </div>
     : <button ref={add} className="add-button" aria-label={`Add ${product.title} to basket`} disabled={disabled || !limit} onClick={event => {
         moveFocus.current = event.detail === 0
-        change(product.id, 1)
+        change(product.id, 1, event.currentTarget)
       }}>
         {limit ? <><Plus size={17} /> Add</> : 'Sold out'}
       </button>
@@ -59,15 +61,39 @@ function categoryOf(product) {
   return categories.slice(1).find(category => category.tags.some(tag => product.tags?.includes(tag)))?.name ?? 'Groceries'
 }
 
-export function Store({ products, loading, error, reload, cart, change, navigate, basketFeedback }) {
+export function Store({ products, loading, error, reload, cart, change, navigate, basketFeedback, onProductsFound }) {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState(categories[0])
   const [sort, setSort] = useState('featured')
   const [visible, setVisible] = useState(12)
+  const [response, setResponse] = useState(null)
   const search = query.trim().toLowerCase()
-  const matches = products.filter(product => (
-    (category.tags.length === 0 || category.tags.some(tag => product.tags?.includes(tag))) &&
-    (product.title + ' ' + product.tags?.join(' ')).toLowerCase().includes(search)
+  const resolved = response?.search === search ? response : null
+  const candidates = resolved?.products ?? searchProducts(products, search)
+
+  useEffect(() => {
+    const term = query.trim().toLowerCase()
+    if (!term) return
+    const controller = new AbortController()
+    const timeout = setTimeout(async () => {
+      try {
+        const results = await api('/products?' + new URLSearchParams({ q: term }), undefined, { signal: controller.signal })
+        if (!controller.signal.aborted) {
+          onProductsFound(results)
+          setResponse({ search: term, products: results })
+        }
+      } catch {
+        if (!controller.signal.aborted) setResponse({ search: term, products: null })
+      }
+    }, 350)
+    return () => {
+      clearTimeout(timeout)
+      controller.abort()
+    }
+  }, [query, onProductsFound])
+
+  const matches = candidates.filter(product => (
+    category.tags.length === 0 || category.tags.some(tag => product.tags?.includes(tag))
   )).sort((a, b) => {
     if (sort === 'price-asc') return a.price - b.price || a.id - b.id
     if (sort === 'price-desc') return b.price - a.price || a.id - b.id
@@ -104,11 +130,11 @@ export function Store({ products, loading, error, reload, cart, change, navigate
 
     <section id="groceries" aria-labelledby="grocery-title" className="groceries">
       <div className="section-top">
-        <div><h2 id="grocery-title">Shop groceries</h2><p>{loading && !products.length ? 'Loading catalog…' : `${matches.length} products`}</p></div>
+        <div><h2 id="grocery-title">Shop groceries</h2><p aria-live="polite">{loading && !products.length ? 'Loading catalog…' : `${matches.length} products`}{resolved && !resolved.products ? ' · Cached results' : ''}</p></div>
         <div className="catalog-controls">
           <div className="search">
             <Search size={19} />
-            <input type="search" aria-label="Search groceries" placeholder="Search groceries" value={query} onChange={event => { setQuery(event.target.value); setVisible(12) }} />
+            <input type="search" aria-label="Search groceries" placeholder="Search groceries" maxLength={maxSearchLength} value={query} onChange={event => { setQuery(event.target.value); setVisible(12) }} />
             {query && <button aria-label="Clear search" onClick={() => setQuery('')}><X size={17} /></button>}
           </div>
           <div className="catalog-sort">
@@ -156,8 +182,3 @@ export function Store({ products, loading, error, reload, cart, change, navigate
 export function Brand() {
   return <span className="brand"><span className="brand-icon"><ShoppingBasket size={22} /></span>Dhaka Basket</span>
 }
-
-export function Success({ order }) {
-  return <div className="notice success" role="status"><Check size={19}/> Order #{order.id} is confirmed.</div>
-}
-

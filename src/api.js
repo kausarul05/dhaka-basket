@@ -1,13 +1,15 @@
-export async function api(path, body) {
+export async function api(path, body, { signal } = {}) {
   let response
+  const timeout = AbortSignal.timeout(12000)
   try {
     response = await fetch('/api' + path, {
       method: body === undefined ? 'GET' : 'POST',
       headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(12000),
+      signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
     })
   } catch {
+    if (signal?.aborted) throw signal.reason
     throw new Error('The connection timed out or was interrupted. Please try again.')
   }
   if (response.status === 204) return

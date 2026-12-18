@@ -1,10 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ArrowRight, Check, LogOut, MapPin, Package, ShoppingBasket, Truck, UserRound } from 'lucide-react'
+import { ArrowRight, Check, Grid2X2, LogOut, Package, ShoppingBasket, Truck, UserRound } from 'lucide-react'
 import { api, readLocal, writeLocal } from './api.js'
 import { Brand, money, Store } from './Store.jsx'
-import { Checkout, Login, Orders } from './Checkout.jsx'
+import { Checkout, Login } from './Checkout.jsx'
+import { Orders } from './Orders.jsx'
 import { DeliveryPage, Footer, HelpPage } from './Info.jsx'
+import { cancelBasketFlight, flyProductToBasket } from './basketAnimation.js'
 import { maxQuantity } from '../server/rules.js'
 import './styles.css'
 import './presentation.css'
@@ -32,6 +34,7 @@ function App() {
   const [headerError, setHeaderError] = useState('')
   const [basketFeedback, setBasketFeedback] = useState(null)
   const feedbackSequence = useRef(0)
+  const sessionRefresh = useRef(null)
   const lines = useMemo(() => products.filter(product => cart[product.id] > 0).map(product => ({ product, quantity: cart[product.id] })), [products, cart])
   const quantity = lines.reduce((sum, line) => sum + line.quantity, 0)
   const subtotal = lines.reduce((sum, line) => sum + line.quantity * line.product.price, 0)
@@ -42,7 +45,6 @@ function App() {
     try {
       const latest = await api('/products')
       setProducts(latest)
-      writeLocal(catalogKey, latest)
     } catch (error) {
       setCatalogError(error.message)
     } finally {
@@ -50,18 +52,40 @@ function App() {
     }
   }
 
+  const mergeProducts = useCallback(results => {
+    if (!results.length) return
+    setProducts(current => {
+      const catalog = new Map(current.map(product => [product.id, product]))
+      for (const product of results) catalog.set(product.id, product)
+      return Array.from(catalog.values())
+    })
+  }, [])
+
   useEffect(() => {
+    const controller = new AbortController()
+    sessionRefresh.current = controller
     const onPopState = () => {
+      cancelBasketFlight()
       setPath(location.pathname)
       setBasketFeedback(null)
     }
     addEventListener('popstate', onPopState)
     refreshCatalog()
-    api('/session').then(setUser).catch(error => {
-      if (error.status !== 401) setHeaderError('Could not restore your session. You can sign in again.')
-    }).finally(() => setSessionLoading(false))
-    return () => removeEventListener('popstate', onPopState)
+    api('/session', undefined, { signal: controller.signal }).then(profile => {
+      if (!controller.signal.aborted) setUser(profile)
+    }).catch(error => {
+      if (!controller.signal.aborted && error.status !== 401) {
+        setHeaderError('Could not restore your session. You can sign in again.')
+      }
+    }).finally(() => {
+      if (!controller.signal.aborted) setSessionLoading(false)
+    })
+    return () => {
+      controller.abort()
+      removeEventListener('popstate', onPopState)
+    }
   }, [])
+  useEffect(() => { if (products.length) writeLocal(catalogKey, products) }, [products])
   useEffect(() => { writeLocal(cartKey, cart) }, [cart])
   useEffect(() => { document.title = pageTitles[path] ?? pageTitles['/'] }, [path])
   useEffect(() => {
@@ -71,6 +95,7 @@ function App() {
   }, [basketFeedback])
 
   function go(next) {
+    cancelBasketFlight()
     if (location.pathname !== next || location.hash) history.pushState({}, '', next)
     setPath(next)
     setBasketFeedback(null)
@@ -83,10 +108,11 @@ function App() {
     go(next)
   }
 
-  function change(id, delta) {
+  function change(id, delta, source) {
     const product = products.find(item => item.id === id)
     if (!product) return
     if (delta > 0 && path === '/' && (cart[id] ?? 0) < Math.min(maxQuantity, product.stock)) {
+      flyProductToBasket(source)
       setBasketFeedback({ id, title: product.title, sequence: ++feedbackSequence.current })
     }
     setCart(current => {
@@ -99,11 +125,18 @@ function App() {
     })
   }
 
+  const updateSession = useCallback(profile => {
+    sessionRefresh.current?.abort()
+    setSessionLoading(false)
+    setHeaderError('')
+    setUser(profile)
+  }, [])
+
   async function logout() {
     setHeaderError('')
     try {
       await api('/logout', {})
-      setUser(null)
+      updateSession(null)
       setConfirmed(null)
       go('/')
     } catch (error) {
@@ -122,17 +155,22 @@ function App() {
     <header className="site-header">
       <div className="header-inner">
         <a className="brand-link" href="/" onClick={event => navigate(event, '/')} aria-label="Dhaka Basket home"><Brand /></a>
-        <a className="location" href="/delivery" onClick={event => navigate(event, '/delivery')}><MapPin size={17} /> Dhaka</a>
-        <nav aria-label="Main navigation">
-          <a className="desktop-delivery" href="/delivery" onClick={event => navigate(event, '/delivery')} aria-current={path === '/delivery' ? 'page' : undefined}><Truck size={19} /><span>Delivery</span></a>
+        <nav className="primary-nav" aria-label="Main navigation">
+          <a className="desktop-nav-link" href="/" onClick={event => navigate(event, '/')} aria-current={path === '/' ? 'page' : undefined}><Grid2X2 size={17} /><span>Groceries</span></a>
+          <a className="desktop-nav-link" href="/delivery" onClick={event => navigate(event, '/delivery')} aria-current={path === '/delivery' ? 'page' : undefined}><Truck size={18} /><span>Delivery</span></a>
           <a href="/orders" onClick={event => navigate(event, '/orders')} aria-current={path === '/orders' ? 'page' : undefined}><Package size={19} /><span>My Orders</span></a>
-          {user
-            ? <button className="header-link" onClick={logout} aria-label={`Sign out ${user.firstName}`}><LogOut size={19} /><span>Sign out</span></button>
-            : <a href="/login" onClick={event => navigate(event, '/login')} aria-current={path === '/login' ? 'page' : undefined}><UserRound size={19} /><span>Sign in</span></a>}
-          <a className="header-basket" href="/checkout" onClick={event => navigate(event, '/checkout')} aria-label={`Basket, ${quantity} items`}>
-            <ShoppingBasket size={19} /><span>Basket</span><b key={quantity} className={basketFeedback ? 'basket-count' : undefined}>{quantity}</b>
-          </a>
         </nav>
+        <div className="header-actions">
+          {user
+            ? <button className="header-account" onClick={logout} aria-label={`Sign out ${user.firstName}`}>
+                <span className="account-initial" aria-hidden="true">{user.firstName.slice(0, 1)}</span>
+                <span className="account-label">{user.firstName}</span><LogOut size={16} />
+              </button>
+            : <a className="header-account" href="/login" onClick={event => navigate(event, '/login')} aria-current={path === '/login' ? 'page' : undefined}><UserRound size={18} /><span className="account-label">Sign in</span></a>}
+          <a className="header-basket" href="/checkout" onClick={event => navigate(event, '/checkout')} aria-label={`Basket, ${quantity} items`}>
+            <ShoppingBasket size={19} data-basket-target /><span>Basket</span><b key={quantity} className={basketFeedback ? 'basket-count' : undefined}>{quantity}</b>
+          </a>
+        </div>
       </div>
     </header>
     <div className="visually-hidden" role="status">{basketFeedback ? basketFeedback.title + ' added. ' : ''}{quantity} {quantity === 1 ? 'item' : 'items'} in your basket</div>
@@ -140,13 +178,13 @@ function App() {
       {headerError && <p className="notice warning" role="alert">{headerError}</p>}
       {path === '/checkout' && <>
         {catalogError && lines.length > 0 && <div className="notice warning" role="alert">{catalogError} <button className="text-button" onClick={refreshCatalog}>Retry</button></div>}
-        <Checkout {...{ user, sessionLoading, lines, change, catalogLoading, catalogError, refreshCatalog, go }} onLogin={setUser} onOrder={orderPlaced} />
+        <Checkout {...{ user, sessionLoading, lines, change, catalogLoading, catalogError, refreshCatalog, go }} onLogin={updateSession} onOrder={orderPlaced} />
       </>}
-      {path === '/orders' && <Orders key={user?.id} {...{ user, sessionLoading, go }} confirmed={confirmed?.userId === user?.id ? confirmed?.order : null} onLogin={setUser} />}
-      {path === '/login' && <section className="inner-page"><h1>Sign in</h1><section className="panel login-panel">
-        <Login onLogin={profile => { setUser(profile); setConfirmed(null); go('/') }} />
+      {path === '/orders' && <Orders key={user?.id} {...{ user, sessionLoading, go, products }} confirmed={confirmed?.userId === user?.id ? confirmed?.order : null} onLogin={updateSession} />}
+      {path === '/login' && <section className="inner-page sign-in-page"><h1>Sign in</h1><section className="panel login-panel">
+        <Login onLogin={profile => { updateSession(profile); setConfirmed(null); go('/') }} />
       </section></section>}
-      {path === '/' && <Store {...{ products, cart, change, navigate, basketFeedback }} loading={catalogLoading} error={catalogError} reload={refreshCatalog} />}
+      {path === '/' && <Store {...{ products, cart, change, navigate, basketFeedback }} loading={catalogLoading} error={catalogError} reload={refreshCatalog} onProductsFound={mergeProducts} />}
       {path === '/delivery' && <DeliveryPage navigate={navigate} />}
       {path === '/help' && <HelpPage navigate={navigate} />}
     </main>

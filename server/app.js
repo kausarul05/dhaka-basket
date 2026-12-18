@@ -1,6 +1,7 @@
 import express from 'express'
 import { createHash, randomBytes } from 'node:crypto'
 import { createCatalog } from './catalog.js'
+import { maxSearchLength, searchProducts } from './productSearch.js'
 import { deliveryWindows, maxQuantity, minimumOrder, totals } from './rules.js'
 
 const slotCapacity = 3
@@ -63,8 +64,12 @@ export function createApp(db, { fetchUpstream, snapshot = [] }) {
     return { lines, code: normalizedCode, percent: offer?.percent ?? 0, ...totals(subtotal, offer?.percent) }
   }
 
-  app.get('/api/products', async (_req, res) => {
-    const catalog = await getCatalog()
+  app.get('/api/products', async (req, res) => {
+    const { q = '' } = req.query
+    if (typeof q !== 'string' || q.length > maxSearchLength) {
+      throw fail(400, 'Enter a search of up to ' + maxSearchLength + ' characters.')
+    }
+    const catalog = searchProducts(await getCatalog(), q)
     res.json(catalog.map(product => ({
       ...product,
       thumbnail: product.thumbnail && bundledImages.get(product.id) === product.thumbnail

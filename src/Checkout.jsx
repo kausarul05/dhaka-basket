@@ -1,39 +1,47 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Banknote, CalendarDays, Check, CheckCircle2, Clock3, LockKeyhole, MapPin, Package, ShieldCheck, ShoppingBasket, TicketPercent, Truck, UserRound } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Banknote, CalendarDays, Check, CheckCircle2, LockKeyhole, MapPin, ShieldCheck, ShoppingBasket, TicketPercent, Truck, UserRound } from 'lucide-react'
 import { api } from './api.js'
-import { money, ProductImage, Quantity, Success } from './Store.jsx'
+import { money, ProductImage, Quantity } from './Store.jsx'
 import { dhakaZone, freeDeliveryAbove, minimumOrder, totals } from '../server/rules.js'
 
-const dayLabel = new Intl.DateTimeFormat('en-GB', { timeZone: dhakaZone, weekday: 'short', day: 'numeric', month: 'short' })
+export const dayLabel = new Intl.DateTimeFormat('en-GB', { timeZone: dhakaZone, weekday: 'short', day: 'numeric', month: 'short' })
 const timeLabel = new Intl.DateTimeFormat('en-US', { timeZone: dhakaZone, hour: 'numeric', minute: '2-digit' })
-const slotLabel = slot => `${timeLabel.format(new Date(slot.id))} – ${timeLabel.format(new Date(slot.end))}`
+export const slotLabel = slot => `${timeLabel.format(new Date(slot.id))} – ${timeLabel.format(new Date(slot.end))}`
+const demoCredentials = { username: 'emilys', password: 'emilyspass' }
 
 export function Login({ onLogin }) {
   const [credentials, setCredentials] = useState({ username: '', password: '' })
-  const [busy, setBusy] = useState(false)
+  const [pending, setPending] = useState(null)
+  const inFlight = useRef(false)
   const [error, setError] = useState('')
-  async function signIn(event) {
-    event.preventDefault()
-    setBusy(true)
+  async function signIn(values, mode) {
+    if (inFlight.current) return
+    inFlight.current = true
+    setPending(mode)
     setError('')
     try {
-      onLogin(await api('/login', credentials))
+      onLogin(await api('/login', values))
     } catch (failure) {
       setError(failure.message)
     } finally {
-      setBusy(false)
+      inFlight.current = false
+      setPending(null)
     }
   }
 
-  return <form className="login-form" onSubmit={signIn}>
+  return <form className="login-form" aria-busy={Boolean(pending)} onSubmit={event => {
+    event.preventDefault()
+    signIn(credentials, 'manual')
+  }}>
+    <p className="login-description">Use an existing DummyJSON account or sign in with the demo account.</p>
     <div className="form-pair">
-      <label>Username<input autoComplete="username" required value={credentials.username} onChange={event => setCredentials({ ...credentials, username: event.target.value })} /></label>
-      <label>Password<input type="password" autoComplete="current-password" required value={credentials.password} onChange={event => setCredentials({ ...credentials, password: event.target.value })} /></label>
+      <label>Username<input name="username" autoComplete="username" required maxLength={100} disabled={Boolean(pending)} value={credentials.username} onChange={event => setCredentials({ ...credentials, username: event.target.value })} /></label>
+      <label>Password<input name="password" type="password" autoComplete="current-password" required maxLength={200} disabled={Boolean(pending)} value={credentials.password} onChange={event => setCredentials({ ...credentials, password: event.target.value })} /></label>
     </div>
     {error && <p className="notice warning" role="alert">{error}</p>}
     <div className="login-actions">
-      <button className="button primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-      <button type="button" className="text-button" disabled={busy} onClick={() => setCredentials({ username: 'emilys', password: 'emilyspass' })}>Fill demo credentials</button>
+      <button className="button primary" disabled={Boolean(pending)}>{pending === 'manual' ? 'Signing in…' : 'Sign in'}</button>
+      <button type="button" className="button secondary" disabled={Boolean(pending)} onClick={() => signIn(demoCredentials, 'demo')}>{pending === 'demo' ? 'Signing in to demo…' : 'Sign in with demo account'}</button>
     </div>
   </form>
 }
@@ -248,37 +256,3 @@ export function Checkout({ user, onLogin, sessionLoading, lines, change, catalog
     </div>
   </section>
 }
-
-export function Orders({ user, onLogin, sessionLoading, confirmed, go }) {
-  const [orders, setOrders] = useState(null)
-  const [error, setError] = useState('')
-  async function load() {
-    setError('')
-    try {
-      setOrders(await api('/orders'))
-    } catch (failure) {
-      if (failure.status === 401) onLogin(null)
-      else setError(failure.message)
-    }
-  }
-  useEffect(() => {
-    if (user) load()
-  }, [user])
-  return <section className="inner-page orders">
-    <button className="text-button back" onClick={() => go('/')}><ArrowLeft size={17} /> Back to groceries</button>
-    <h1>My Orders</h1>
-    {confirmed && user && <Success order={confirmed} />}
-    {sessionLoading && <p role="status">Checking your session…</p>}
-    {!sessionLoading && !user && <section className="panel login-panel"><h2>Sign in to see your orders</h2><Login onLogin={onLogin} /></section>}
-    {user && error && <div className="notice warning" role="alert">{error} <button className="text-button" onClick={load}>Retry</button></div>}
-    {user && !orders && !error && <p role="status">Loading orders…</p>}
-    {user && orders?.length === 0 && <div className="empty"><Package size={38} /><h2>No orders yet</h2><button className="button primary" onClick={() => go('/')}>Shop groceries</button></div>}
-    {user && orders?.map(order => <article className="panel order-card" key={order.id}>
-      <div className="order-head"><div><small>{dayLabel.format(new Date(order.createdAt))}</small><h2>Order #{order.id}</h2></div><strong>{money(order.total)}</strong></div>
-      <p className="delivery-line"><Clock3 size={18} /> {dayLabel.format(new Date(order.slot.id))} · {slotLabel(order.slot)}</p>
-      <p className="delivery-line"><MapPin size={18} /> {order.address}</p>
-      <ul>{order.lines.map(line => <li key={line.id}>{line.quantity} × {line.title}</li>)}</ul>
-    </article>)}
-  </section>
-}
-
