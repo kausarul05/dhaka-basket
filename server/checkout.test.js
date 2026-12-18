@@ -56,6 +56,14 @@ test('order API enforces eligibility, capacity, retry safety and account ownersh
   assert.equal(quote.total, 600)
   assert.equal((await request('/orders', firstCookie, { ...payload, slotId: 'expired' })).status, 409)
   assert.equal((await request('/orders', firstCookie, { ...payload, items: [{ id: 2, quantity: 1 }], code: 'FRESH10' })).status, 422)
+  const outdated = await request('/orders', firstCookie, { ...payload, expectedTotal: 999 })
+  assert.equal(outdated.status, 409)
+  assert.equal((await outdated.json()).code, 'PRICE_CHANGED')
+  const discountedBelowMinimum = await request('/orders', firstCookie, {
+    ...payload, items: [{ id: 2, quantity: 1 }], code: 'FRESH10', expectedTotal: 600,
+  })
+  assert.equal(discountedBelowMinimum.status, 409)
+  assert.equal((await discountedBelowMinimum.json()).code, 'PRICE_CHANGED')
 
   const parallel = await Promise.all(Array.from({ length: 4 }, () =>
     request('/orders', firstCookie, { ...payload, requestId: randomUUID() })))
