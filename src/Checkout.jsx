@@ -100,7 +100,8 @@ export function Checkout({ user, onLogin, sessionLoading, lines, change, catalog
 
   useEffect(() => { loadSlots() }, [])
 
-  async function applyCoupon() {
+  async function applyCoupon(event) {
+    event.preventDefault()
     if (!code.trim()) return
     setCouponBusy(true)
     setCouponError('')
@@ -178,14 +179,14 @@ export function Checkout({ user, onLogin, sessionLoading, lines, change, catalog
             <Quantity product={product} quantity={quantity} change={busy ? () => {} : change} />
           </div>)}
         </div>
-        <div className="coupon-field">
+        <form className="coupon-field" onSubmit={applyCoupon}>
           {coupon ? <div className="applied"><CheckCircle2 size={18} /> {coupon.code} applied <button type="button" className="text-button" disabled={busy} onClick={() => { setCoupon(null); setCode(''); setCouponError('') }}>Remove</button></div>
             : <label>Coupon code
               <span><input value={code} maxLength={32} onChange={event => { setCode(event.target.value); setCouponError('') }} placeholder="e.g. FRESH10" disabled={couponBusy || busy} />
-              <button type="button" className="button secondary" disabled={couponBusy || busy || !code.trim()} onClick={applyCoupon}>{couponBusy ? 'Checking…' : 'Apply'}</button></span>
+              <button type="submit" className="button secondary" disabled={couponBusy || busy || !code.trim()}>{couponBusy ? 'Checking…' : 'Apply'}</button></span>
             </label>}
           {couponError && <p className="notice warning" role="alert">{couponError}</p>}
-        </div>
+        </form>
         <dl className="totals">
           <div><dt>Subtotal</dt><dd>{money(price.subtotal)}</dd></div>
           {coupon && <div><dt>Discount</dt><dd>−{money(price.discount)}</dd></div>}
