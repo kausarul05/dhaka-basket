@@ -89,7 +89,7 @@ export function Checkout({ user, onLogin, sessionLoading, lines, change, catalog
       const results = await api('/slots')
       setSlots(results)
       const first = results.find(window => window.available) ?? results[0]
-      setDay(current => results.some(window => dayLabel.format(new Date(window.id)) === current)
+      setDay(current => results.some(window => window.available && dayLabel.format(new Date(window.id)) === current)
         ? current : first ? dayLabel.format(new Date(first.id)) : '')
     } catch (failure) {
       setSlotsError(failure.message)
