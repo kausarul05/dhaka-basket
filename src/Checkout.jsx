@@ -204,13 +204,19 @@ export function Checkout({ user, onLogin, sessionLoading, lines, change, catalog
         <div className="checkout-panel-head"><span className="feature-icon"><ShoppingBasket size={22} /></span>
           <div><h2>Your basket</h2><p>{itemCount} {itemCount === 1 ? 'item' : 'items'}</p></div>
         </div>
-        <div className="cart-lines">
-          {lines.map(({ product, quantity }) => <div key={product.id} className="cart-line">
+        <ul className="cart-lines">
+          {lines.map(({ product, quantity }) => <li key={product.id} className="cart-line">
             <span className="cart-thumbnail"><ProductImage product={product} /></span>
-            <div><strong>{product.title}</strong><small>{money(product.price)} each</small></div>
-            <Quantity product={product} quantity={quantity} change={change} disabled={busy} />
-          </div>)}
-        </div>
+            <div className="cart-line-details">
+              <strong>{product.title}</strong>
+              <Quantity product={product} quantity={quantity} change={change} disabled={busy} />
+            </div>
+            <div className="cart-line-price">
+              <strong>{money(product.price * quantity)}</strong>
+              {quantity > 1 && <small>{money(product.price)} each</small>}
+            </div>
+          </li>)}
+        </ul>
         <form className="coupon-field" onSubmit={applyCoupon}>
           {coupon ? <div className="applied"><CheckCircle2 size={18} /> {coupon.code} applied <button type="button" className="text-button" disabled={busy} onClick={() => { setCoupon(null); setCode(''); setCouponError('') }}>Remove</button></div>
             : <label><span className="coupon-label"><TicketPercent size={18} /> Coupon code</span>

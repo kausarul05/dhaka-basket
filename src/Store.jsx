@@ -1,8 +1,9 @@
 import React, { useLayoutEffect, useRef, useState } from 'react'
-import { Apple, ArrowRight, Beef, Check, ChevronDown, Coffee, Drumstick, Egg, Fish, Grid2X2, Leaf, Milk, Minus, Package, Plus, Search, ShoppingBasket, Sprout, Truck, Wallet, X, Clock3 } from 'lucide-react'
-import { maxQuantity } from '../server/rules.js'
+import { Apple, ArrowDownUp, ArrowRight, Beef, Check, ChevronDown, Clock3, Coffee, Drumstick, Egg, Fish, Grid2X2, MapPin, Milk, Minus, Package, Plus, Search, ShoppingBasket, Sprout, TicketPercent, Truck, Wallet, X } from 'lucide-react'
+import { freeDeliveryAbove, maxQuantity, minimumOrder } from '../server/rules.js'
 
-export const money = amount => '৳' + new Intl.NumberFormat('en-BD').format(amount)
+const bdt = new Intl.NumberFormat('en-BD')
+export const money = amount => '৳' + bdt.format(amount)
 const categories = [
   { name: 'All groceries', icon: Grid2X2, tags: [] },
   { name: 'Fruit & veg', icon: Apple, tags: ['fruits', 'vegetables'] },
@@ -17,13 +18,12 @@ const productIcons = {
   beverages: Coffee, grains: Package,
 }
 
-export function ProductImage({ product, className = '', eager = false }) {
+export function ProductImage({ product }) {
   const [failed, setFailed] = useState(false)
   const Icon = product.id === 23 ? Egg : productIcons[product.tags?.[0]] ?? Package
   return failed || !product.thumbnail
-    ? <Icon className={className + ' product-placeholder'} aria-hidden="true" />
-    : <img className={className} src={product.thumbnail} alt="" width="140" height="140"
-        loading={eager ? 'eager' : 'lazy'} decoding="async" onError={() => setFailed(true)} />
+    ? <Icon className="product-placeholder" aria-hidden="true" />
+    : <img src={product.thumbnail} alt="" width="140" height="140" loading="lazy" decoding="async" onError={() => setFailed(true)} />
 }
 
 export function Quantity({ product, quantity, change, disabled = false }) {
@@ -44,12 +44,12 @@ export function Quantity({ product, quantity, change, disabled = false }) {
           moveFocus.current = quantity === 1 && event.detail === 0
           change(product.id, -1)
         }}><Minus size={16} /></button>
-        <span aria-label="Quantity">{quantity}</span>
-        <button ref={add} aria-label={`Add one ${product.title}`} disabled={disabled || quantity >= limit} onClick={event => change(product.id, 1, event.currentTarget)}><Plus size={16} /></button>
+        <span className="quantity-value" key={quantity} aria-label="Quantity">{quantity}</span>
+        <button ref={add} aria-label={`Add one ${product.title}`} disabled={disabled || quantity >= limit} onClick={() => change(product.id, 1)}><Plus size={16} /></button>
       </div>
     : <button ref={add} className="add-button" aria-label={`Add ${product.title} to basket`} disabled={disabled || !limit} onClick={event => {
         moveFocus.current = event.detail === 0
-        change(product.id, 1, event.currentTarget)
+        change(product.id, 1)
       }}>
         {limit ? <><Plus size={17} /> Add</> : 'Sold out'}
       </button>
@@ -62,53 +62,68 @@ function categoryOf(product) {
 export function Store({ products, loading, error, reload, cart, change, navigate, basketFeedback }) {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState(categories[0])
+  const [sort, setSort] = useState('featured')
   const [visible, setVisible] = useState(12)
-  const featured = [16, 40, 21].map(id => products.find(product => product.id === id)).filter(Boolean)
-  const matches = [...products].sort((a, b) => {
+  const search = query.trim().toLowerCase()
+  const matches = products.filter(product => (
+    (category.tags.length === 0 || category.tags.some(tag => product.tags?.includes(tag))) &&
+    (product.title + ' ' + product.tags?.join(' ')).toLowerCase().includes(search)
+  )).sort((a, b) => {
+    if (sort === 'price-asc') return a.price - b.price || a.id - b.id
+    if (sort === 'price-desc') return b.price - a.price || a.id - b.id
     const rank = product => preferred.includes(product.id) ? preferred.indexOf(product.id) : preferred.length + product.id
     return rank(a) - rank(b)
-  }).filter(product => (
-    (category.tags.length === 0 || category.tags.some(tag => product.tags?.includes(tag))) &&
-    (product.title + ' ' + product.tags?.join(' ')).toLowerCase().includes(query.trim().toLowerCase())
-  ))
+  })
 
   return <>
-    <section className="hero">
-      <div className="hero-copy">
-        <span className="hero-kicker"><Leaf size={16} /> Grocery delivery in Dhaka</span>
-        <h1>Fresh groceries,<br />on your schedule.</h1>
-        <p>Find your everyday essentials and pick a delivery time that works for you.</p>
-        <div className="hero-actions">
-          <a className="button light" href="#groceries">Shop groceries <ArrowRight size={18} /></a>
-          <a className="hero-delivery" href="/delivery" onClick={event => navigate(event, '/delivery')}>Delivery details</a>
+    <section className="market-hero">
+      <div className="market-intro">
+        <span className="market-location"><MapPin size={15} /> Grocery delivery in Dhaka</span>
+        <h1>Market fresh.<br /><em>At your door.</em></h1>
+        <p>From seasonal produce to pantry staples, shop your essentials and choose when they arrive.</p>
+        <div className="market-actions">
+          <a className="button primary" href="#groceries">Shop groceries <ArrowRight size={18} /></a>
+          <a className="market-delivery" href="/delivery" onClick={event => navigate(event, '/delivery')}>Delivery details <ArrowRight size={15} /></a>
         </div>
       </div>
-      <div className="hero-art" aria-hidden="true">
-        <span className="hero-orbit orbit-one" />
-        <span className="hero-orbit orbit-two" />
-        {featured.map(product => <ProductImage key={product.id} product={product} className={`hero-product produce-${product.id}`} eager />)}
-        <Sprout className="hero-sprout" size={92} strokeWidth={1.1} />
-      </div>
+      <figure className="market-photo">
+        <img src="/images/grocery-hero-1120.webp"
+          srcSet="/images/grocery-hero-560.webp 560w, /images/grocery-hero-1120.webp 1120w"
+          sizes="(max-width: 720px) calc(100vw - 28px), (max-width: 1240px) 50vw, 620px"
+          alt="A woven market basket full of fresh vegetables and eggs"
+          width="1120" height="747" fetchPriority="high" decoding="async" />
+        <figcaption><TicketPercent size={19} /> <span>Save 10% with <strong>FRESH10</strong></span></figcaption>
+      </figure>
     </section>
 
     <div className="service-strip">
-      <div><Clock3 /><span><strong>Delivery from 2 hours</strong><small>Choose a one-hour window</small></span></div>
-      <div><Wallet /><span><strong>৳500 minimum order</strong><small>Calculated after discounts</small></span></div>
-      <div><Truck /><span><strong>Free delivery above ৳1,500</strong><small>Across Dhaka</small></span></div>
+      <div><span className="service-icon"><Clock3 size={20} /></span><span><strong>Delivery from 2 hours</strong><small>Pick your delivery window</small></span></div>
+      <div><span className="service-icon"><Wallet size={20} /></span><span><strong>{money(minimumOrder)} minimum order</strong><small>After coupons and discounts</small></span></div>
+      <div><span className="service-icon"><Truck size={21} /></span><span><strong>Free delivery above {money(freeDeliveryAbove)}</strong><small>Within Dhaka</small></span></div>
     </div>
 
     <section id="groceries" aria-labelledby="grocery-title" className="groceries">
       <div className="section-top">
         <div><h2 id="grocery-title">Shop groceries</h2><p>{loading && !products.length ? 'Loading catalog…' : `${matches.length} products`}</p></div>
-        <div className="search">
-          <Search size={19} />
-          <input type="search" aria-label="Search groceries" placeholder="Search groceries" value={query} onChange={event => { setQuery(event.target.value); setVisible(12) }} />
-          {query && <button aria-label="Clear search" onClick={() => setQuery('')}><X size={17} /></button>}
+        <div className="catalog-controls">
+          <div className="search">
+            <Search size={19} />
+            <input type="search" aria-label="Search groceries" placeholder="Search groceries" value={query} onChange={event => { setQuery(event.target.value); setVisible(12) }} />
+            {query && <button aria-label="Clear search" onClick={() => setQuery('')}><X size={17} /></button>}
+          </div>
+          <div className="catalog-sort">
+            <ArrowDownUp size={17} aria-hidden="true" />
+            <select aria-label="Sort groceries" value={sort} onChange={event => { setSort(event.target.value); setVisible(12) }}>
+              <option value="featured">Featured</option>
+              <option value="price-asc">Lowest price</option>
+              <option value="price-desc">Highest price</option>
+            </select>
+          </div>
         </div>
       </div>
       <nav className="categories" aria-label="Grocery categories">
         {categories.map(option => <button key={option.name} aria-pressed={option === category} onClick={() => { setCategory(option); setVisible(12) }}>
-          <option.icon size={17} /> {option.name}
+          <span className="category-icon"><option.icon size={18} /></span>{option.name}
         </button>)}
       </nav>
       {error && <div className="notice warning" role="status">{error} <button className="text-button" onClick={reload}>Try again</button></div>}
@@ -118,16 +133,20 @@ export function Store({ products, loading, error, reload, cart, change, navigate
         <button className="button secondary" onClick={() => { setQuery(''); setCategory(categories[0]); setVisible(12) }}>Clear filters</button>
       </div>}
       <div className="product-grid">
-        {matches.slice(0, visible).map(product => <article key={product.id} className="product">
-          <div className="product-image">
-            <ProductImage product={product} />
-            {basketFeedback?.id === product.id && <span key={basketFeedback.sequence} className="product-added" aria-hidden="true"><Check size={18} /></span>}
-          </div>
-          <div className="product-details">
-            <small>{categoryOf(product)}</small><h3>{product.title}</h3>
-            <div className="product-bottom"><strong>{money(product.price)}</strong><Quantity product={product} quantity={cart[product.id] ?? 0} change={change} /></div>
-          </div>
-        </article>)}
+        {matches.slice(0, visible).map(product => {
+          const quantity = cart[product.id] ?? 0
+          const added = basketFeedback?.id === product.id
+          return <article key={product.id} className="product">
+            <div className="product-image">
+              <ProductImage product={product} />
+              {quantity > 0 && <span key={added ? basketFeedback.sequence : 'in-basket'} className={added ? 'product-basket just-added' : 'product-basket'}><Check size={13} /> In basket</span>}
+            </div>
+            <div className="product-details">
+              <small>{categoryOf(product)}</small><h3>{product.title}</h3>
+              <div className="product-bottom"><strong>{money(product.price)}</strong><Quantity product={product} quantity={quantity} change={change} /></div>
+            </div>
+          </article>
+        })}
       </div>
       {matches.length > visible && <button className="button secondary show-more" onClick={() => setVisible(value => value + 12)}>Show more groceries <ChevronDown size={18} /></button>}
     </section>

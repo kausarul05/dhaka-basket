@@ -5,7 +5,6 @@ import { api, readLocal, writeLocal } from './api.js'
 import { Brand, money, Store } from './Store.jsx'
 import { Checkout, Login, Orders } from './Checkout.jsx'
 import { DeliveryPage, Footer, HelpPage } from './Info.jsx'
-import { animateBasketAdd } from './basketMotion.js'
 import { maxQuantity } from '../server/rules.js'
 import './styles.css'
 import './presentation.css'
@@ -52,7 +51,10 @@ function App() {
   }
 
   useEffect(() => {
-    const onPopState = () => setPath(location.pathname)
+    const onPopState = () => {
+      setPath(location.pathname)
+      setBasketFeedback(null)
+    }
     addEventListener('popstate', onPopState)
     refreshCatalog()
     api('/session').then(setUser).catch(error => {
@@ -64,7 +66,7 @@ function App() {
   useEffect(() => { document.title = pageTitles[path] ?? pageTitles['/'] }, [path])
   useEffect(() => {
     if (!basketFeedback) return
-    const timeout = setTimeout(() => setBasketFeedback(null), 2800)
+    const timeout = setTimeout(() => setBasketFeedback(null), 3200)
     return () => clearTimeout(timeout)
   }, [basketFeedback])
 
@@ -81,11 +83,10 @@ function App() {
     go(next)
   }
 
-  function change(id, delta, source) {
+  function change(id, delta) {
     const product = products.find(item => item.id === id)
     if (!product) return
     if (delta > 0 && path === '/' && (cart[id] ?? 0) < Math.min(maxQuantity, product.stock)) {
-      animateBasketAdd(source, product.thumbnail)
       setBasketFeedback({ id, title: product.title, sequence: ++feedbackSequence.current })
     }
     setCart(current => {
@@ -128,7 +129,9 @@ function App() {
           {user
             ? <button className="header-link" onClick={logout} aria-label={`Sign out ${user.firstName}`}><LogOut size={19} /><span>Sign out</span></button>
             : <a href="/login" onClick={event => navigate(event, '/login')} aria-current={path === '/login' ? 'page' : undefined}><UserRound size={19} /><span>Sign in</span></a>}
-          <a className="header-basket" href="/checkout" onClick={event => navigate(event, '/checkout')} aria-label={`Basket, ${quantity} items`}><ShoppingBasket size={19} /><span>Basket</span><b key={quantity} className={quantity ? 'basket-count' : undefined}>{quantity}</b></a>
+          <a className="header-basket" href="/checkout" onClick={event => navigate(event, '/checkout')} aria-label={`Basket, ${quantity} items`}>
+            <ShoppingBasket size={19} /><span>Basket</span><b key={quantity} className={basketFeedback ? 'basket-count' : undefined}>{quantity}</b>
+          </a>
         </nav>
       </div>
     </header>
@@ -148,10 +151,10 @@ function App() {
       {path === '/help' && <HelpPage navigate={navigate} />}
     </main>
     <Footer navigate={navigate} />
-    {path === '/' && basketFeedback && <div className="basket-toast" key={basketFeedback.sequence}>
-      <span className="toast-check"><Check size={20} /></span>
-      <span><strong>Added to your basket</strong><small>{basketFeedback.title}</small></span>
-      <a href="/checkout" onClick={event => navigate(event, '/checkout')} aria-label="Open basket"><ArrowRight size={19} /></a>
+    {path === '/' && basketFeedback && <div className="basket-toast">
+      <span className="toast-check"><Check size={19} /></span>
+      <span className="toast-copy" key={basketFeedback.sequence}><strong>Added to your basket</strong><small>{basketFeedback.title}</small></span>
+      <a href="/checkout" onClick={event => navigate(event, '/checkout')}>View <ArrowRight size={15} /></a>
     </div>}
     {path === '/' && quantity > 0 && <a className="mobile-basket" href="/checkout" onClick={event => navigate(event, '/checkout')}>
       <span><ShoppingBasket size={19} /> View basket · {quantity}</span><strong>{money(subtotal)}</strong>
