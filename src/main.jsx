@@ -9,6 +9,12 @@ import './styles.css'
 
 const catalogKey = 'dhaka-basket:catalog'
 const cartKey = 'dhaka-basket:cart'
+const pageTitles = {
+  '/': 'Dhaka Basket · Grocery delivery',
+  '/checkout': 'Checkout · Dhaka Basket',
+  '/orders': 'My Orders · Dhaka Basket',
+  '/login': 'Sign in · Dhaka Basket',
+}
 
 function App() {
   const [path, setPath] = useState(location.pathname)
@@ -48,6 +54,7 @@ function App() {
     return () => removeEventListener('popstate', onPopState)
   }, [])
   useEffect(() => { writeLocal(cartKey, cart) }, [cart])
+  useEffect(() => { document.title = pageTitles[path] ?? pageTitles['/'] }, [path])
 
   function go(next) {
     if (location.pathname !== next || location.hash) history.pushState({}, '', next)
