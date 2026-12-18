@@ -2,6 +2,7 @@
   {
     "id": 16,
     "title": "Apple",
+    "description": "Fresh and crisp apples, perfect for snacking or incorporating into various recipes.",
     "price": 1.99,
     "stock": 8,
     "tags": [
@@ -12,6 +13,7 @@
   {
     "id": 17,
     "title": "Beef Steak",
+    "description": "High-quality beef steak, great for grilling or cooking to your preferred level of doneness.",
     "price": 12.99,
     "stock": 86,
     "tags": [
@@ -22,6 +24,7 @@
   {
     "id": 18,
     "title": "Cat Food",
+    "description": "Nutritious cat food formulated to meet the dietary needs of your feline friend.",
     "price": 8.99,
     "stock": 46,
     "tags": [
@@ -33,6 +36,7 @@
   {
     "id": 19,
     "title": "Chicken Meat",
+    "description": "Fresh and tender chicken meat, suitable for various culinary preparations.",
     "price": 9.99,
     "stock": 97,
     "tags": [
@@ -43,6 +47,7 @@
   {
     "id": 20,
     "title": "Cooking Oil",
+    "description": "Versatile cooking oil suitable for frying, sautéing, and various culinary applications.",
     "price": 4.99,
     "stock": 10,
     "tags": [
@@ -53,6 +58,7 @@
   {
     "id": 21,
     "title": "Cucumber",
+    "description": "Crisp and hydrating cucumbers, ideal for salads, snacks, or as a refreshing side.",
     "price": 1.49,
     "stock": 84,
     "tags": [
@@ -63,6 +69,7 @@
   {
     "id": 22,
     "title": "Dog Food",
+    "description": "Specially formulated dog food designed to provide essential nutrients for your canine companion.",
     "price": 10.99,
     "stock": 71,
     "tags": [
@@ -74,6 +81,7 @@
   {
     "id": 23,
     "title": "Eggs",
+    "description": "Fresh eggs, a versatile ingredient for baking, cooking, or breakfast.",
     "price": 2.99,
     "stock": 9,
     "tags": [
@@ -84,6 +92,7 @@
   {
     "id": 24,
     "title": "Fish Steak",
+    "description": "Quality fish steak, suitable for grilling, baking, or pan-searing.",
     "price": 14.99,
     "stock": 74,
     "tags": [
@@ -94,6 +103,7 @@
   {
     "id": 25,
     "title": "Green Bell Pepper",
+    "description": "Fresh and vibrant green bell pepper, perfect for adding color and flavor to your dishes.",
     "price": 1.29,
     "stock": 33,
     "tags": [
@@ -104,6 +114,7 @@
   {
     "id": 26,
     "title": "Green Chili Pepper",
+    "description": "Spicy green chili pepper, ideal for adding heat to your favorite recipes.",
     "price": 0.99,
     "stock": 3,
     "tags": [
@@ -114,6 +125,7 @@
   {
     "id": 27,
     "title": "Honey Jar",
+    "description": "Pure and natural honey in a convenient jar, perfect for sweetening beverages or drizzling over food.",
     "price": 6.99,
     "stock": 34,
     "tags": [
@@ -124,6 +136,7 @@
   {
     "id": 28,
     "title": "Ice Cream",
+    "description": "Creamy and delicious ice cream, available in various flavors for a delightful treat.",
     "price": 5.49,
     "stock": 27,
     "tags": [
@@ -134,6 +147,7 @@
   {
     "id": 29,
     "title": "Juice",
+    "description": "Refreshing fruit juice, packed with vitamins and great for staying hydrated.",
     "price": 3.99,
     "stock": 50,
     "tags": [
@@ -144,6 +158,7 @@
   {
     "id": 30,
     "title": "Kiwi",
+    "description": "Nutrient-rich kiwi, perfect for snacking or adding a tropical twist to your dishes.",
     "price": 2.49,
     "stock": 99,
     "tags": [
@@ -154,6 +169,7 @@
   {
     "id": 31,
     "title": "Lemon",
+    "description": "Zesty and tangy lemons, versatile for cooking, baking, or making refreshing beverages.",
     "price": 0.79,
     "stock": 31,
     "tags": [
@@ -164,6 +180,7 @@
   {
     "id": 32,
     "title": "Milk",
+    "description": "Fresh and nutritious milk, a staple for various recipes and daily consumption.",
     "price": 3.49,
     "stock": 27,
     "tags": [
@@ -174,6 +191,7 @@
   {
     "id": 33,
     "title": "Mulberry",
+    "description": "Sweet and juicy mulberries, perfect for snacking or adding to desserts and cereals.",
     "price": 4.99,
     "stock": 99,
     "tags": [
@@ -184,6 +202,7 @@
   {
     "id": 34,
     "title": "Nescafe Coffee",
+    "description": "Quality coffee from Nescafe, available in various blends for a rich and satisfying cup.",
     "price": 7.99,
     "stock": 57,
     "tags": [
@@ -195,6 +214,7 @@
   {
     "id": 35,
     "title": "Potatoes",
+    "description": "Versatile and starchy potatoes, great for roasting, mashing, or as a side dish.",
     "price": 2.29,
     "stock": 13,
     "tags": [
@@ -205,6 +225,7 @@
   {
     "id": 36,
     "title": "Protein Powder",
+    "description": "Nutrient-packed protein powder, ideal for supplementing your diet with essential proteins.",
     "price": 19.99,
     "stock": 80,
     "tags": [
@@ -215,6 +236,7 @@
   {
     "id": 37,
     "title": "Red Onions",
+    "description": "Flavorful and aromatic red onions, perfect for adding depth to your savory dishes.",
     "price": 1.99,
     "stock": 82,
     "tags": [
@@ -225,6 +247,7 @@
   {
     "id": 38,
     "title": "Rice",
+    "description": "High-quality rice, a staple for various cuisines and a versatile base for many dishes.",
     "price": 5.99,
     "stock": 59,
     "tags": [
@@ -235,6 +258,7 @@
   {
     "id": 39,
     "title": "Soft Drinks",
+    "description": "Assorted soft drinks in various flavors, perfect for refreshing beverages.",
     "price": 1.99,
     "stock": 53,
     "tags": [
@@ -245,6 +269,7 @@
   {
     "id": 40,
     "title": "Strawberry",
+    "description": "Sweet and succulent strawberries, great for snacking, desserts, or blending into smoothies.",
     "price": 3.99,
     "stock": 46,
     "tags": [
@@ -255,6 +280,7 @@
   {
     "id": 41,
     "title": "Tissue Paper Box",
+    "description": "Convenient tissue paper box for everyday use, providing soft and absorbent tissues.",
     "price": 2.49,
     "stock": 86,
     "tags": [
@@ -265,6 +291,7 @@
   {
     "id": 42,
     "title": "Water",
+    "description": "Pure and refreshing bottled water, essential for staying hydrated throughout the day.",
     "price": 0.99,
     "stock": 53,
     "tags": [

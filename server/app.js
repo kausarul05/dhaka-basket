@@ -21,7 +21,7 @@ export function createApp(db, { fetchUpstream, snapshot = [] }) {
   })
 
   const getCatalog = createCatalog(db, fetchUpstream, snapshot)
-  const bundledImages = new Map(snapshot.map(product => [product.id, product.thumbnail]))
+  const bundledProducts = new Map(snapshot.map(product => [product.id, product]))
   const session = db.prepare('SELECT user_id, first_name FROM sessions WHERE token_hash = ? AND expires_at > ?')
   const coupon = db.prepare('SELECT percent FROM coupons WHERE code = ?')
   const countBookings = db.prepare('SELECT COUNT(*) AS count FROM orders WHERE slot_id = ?')
@@ -72,7 +72,8 @@ export function createApp(db, { fetchUpstream, snapshot = [] }) {
     const catalog = searchProducts(await getCatalog(), q)
     res.json(catalog.map(product => ({
       ...product,
-      thumbnail: product.thumbnail && bundledImages.get(product.id) === product.thumbnail
+      description: product.description || bundledProducts.get(product.id)?.description || '',
+      thumbnail: product.thumbnail && bundledProducts.get(product.id)?.thumbnail === product.thumbnail
         ? '/images/' + product.id + '.webp' : product.thumbnail,
     })))
   })

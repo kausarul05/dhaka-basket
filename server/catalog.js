@@ -11,8 +11,8 @@ export function createCatalog(db, fetchUpstream, snapshot = []) {
     const response = await fetchUpstream('/products/category/groceries?limit=0')
     if (!response.ok) throw new Error('DummyJSON catalog request failed')
     const { products } = await response.json()
-    const groceries = products.map(({ id, title, price, thumbnail, tags, stock }) => ({
-      id, title, price: Math.round(price * takaPerDollar), thumbnail, tags, stock,
+    const groceries = products.map(({ id, title, description, price, thumbnail, tags, stock }) => ({
+      id, title, description, price: Math.round(price * takaPerDollar), thumbnail, tags, stock,
     }))
     if (!groceries.length) throw new Error('DummyJSON returned an empty catalog')
     write.run(JSON.stringify(groceries), Date.now())

@@ -7,7 +7,7 @@ export function cancelBasketFlight() {
 export function flyProductToBasket(button) {
   if (!button || matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
-  const image = button.closest('.product')?.querySelector('.product-image img')
+  const image = button.closest('[data-basket-product]')?.querySelector('[data-product-image] img')
   const basket = document.querySelector('[data-basket-target]')
   if (!image?.naturalWidth || !basket || typeof image.animate !== 'function') return
 

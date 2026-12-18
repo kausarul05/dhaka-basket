@@ -14,21 +14,23 @@ const categories = [
   { name: 'Drinks', icon: Coffee, tags: ['beverages'] },
   { name: 'Pantry & more', icon: Package, tags: ['condiments', 'grains', 'cooking essentials', 'desserts', 'pet supplies', 'health supplements', 'household essentials'] },
 ]
+export const initialCatalogView = { query: '', categoryName: categories[0].name, sort: 'featured', visible: 12 }
+export const productPath = product => '/products/' + product.id
 const preferred = [16, 23, 32, 40, 35, 19, 38, 21]
 const productIcons = {
   fruits: Apple, vegetables: Sprout, dairy: Milk, meat: Beef, seafood: Fish,
   beverages: Coffee, grains: Package,
 }
 
-export function ProductImage({ product }) {
+export function ProductImage({ product, eager = false }) {
   const [failed, setFailed] = useState(false)
   const Icon = product.id === 23 ? Egg : productIcons[product.tags?.[0]] ?? Package
   return failed || !product.thumbnail
     ? <Icon className="product-placeholder" aria-hidden="true" />
-    : <img src={product.thumbnail} alt="" width="140" height="140" loading="lazy" decoding="async" onError={() => setFailed(true)} />
+    : <img src={product.thumbnail} alt="" width="140" height="140" loading={eager ? 'eager' : 'lazy'} decoding="async" onError={() => setFailed(true)} />
 }
 
-export function Quantity({ product, quantity, change, disabled = false }) {
+export function Quantity({ product, quantity, change, disabled = false, addLabel = 'Add' }) {
   const limit = Math.min(product.stock, maxQuantity)
   const moveFocus = useRef(false)
   const add = useRef(null)
@@ -53,19 +55,36 @@ export function Quantity({ product, quantity, change, disabled = false }) {
         moveFocus.current = event.detail === 0
         change(product.id, 1, event.currentTarget)
       }}>
-        {limit ? <><Plus size={17} /> Add</> : 'Sold out'}
+        {limit ? <><Plus size={17} /> {addLabel}</> : 'Sold out'}
       </button>
 }
 
-function categoryOf(product) {
+export function categoryOf(product) {
   return categories.slice(1).find(category => category.tags.some(tag => product.tags?.includes(tag)))?.name ?? 'Groceries'
 }
 
-export function Store({ products, loading, error, reload, cart, change, navigate, basketFeedback, onProductsFound }) {
-  const [query, setQuery] = useState('')
-  const [category, setCategory] = useState(categories[0])
-  const [sort, setSort] = useState('featured')
-  const [visible, setVisible] = useState(12)
+export function ProductCard({ product, quantity, change, navigate, basketFeedback }) {
+  const added = basketFeedback?.id === product.id
+  const path = productPath(product)
+  return <article className="product" data-basket-product>
+    <div className="product-image" data-product-image>
+      <ProductImage product={product} />
+      {quantity > 0 && <span key={added ? basketFeedback.sequence : 'in-basket'} className={added ? 'product-basket just-added' : 'product-basket'}><Check size={13} /> In basket</span>}
+    </div>
+    <div className="product-details">
+      <small>{categoryOf(product)}</small>
+      <h3><a className="product-title" href={path} onClick={event => navigate(event, path)}>{product.title}</a></h3>
+      <div className="product-bottom">
+        <strong>{money(product.price)}</strong>
+        <Quantity product={product} quantity={quantity} change={change} />
+      </div>
+    </div>
+  </article>
+}
+
+export function Store({ products, loading, error, reload, cart, change, navigate, basketFeedback, onProductsFound, view, setView }) {
+  const { query, categoryName, sort, visible } = view
+  const category = categories.find(option => option.name === categoryName) ?? categories[0]
   const [response, setResponse] = useState(null)
   const search = query.trim().toLowerCase()
   const resolved = response?.search === search ? response : null
@@ -134,12 +153,12 @@ export function Store({ products, loading, error, reload, cart, change, navigate
         <div className="catalog-controls">
           <div className="search">
             <Search size={19} />
-            <input type="search" aria-label="Search groceries" placeholder="Search groceries" maxLength={maxSearchLength} value={query} onChange={event => { setQuery(event.target.value); setVisible(12) }} />
-            {query && <button aria-label="Clear search" onClick={() => setQuery('')}><X size={17} /></button>}
+            <input type="search" aria-label="Search groceries" placeholder="Search groceries" maxLength={maxSearchLength} value={query} onChange={event => setView({ ...view, query: event.target.value, visible: 12 })} />
+            {query && <button aria-label="Clear search" onClick={() => setView({ ...view, query: '', visible: 12 })}><X size={17} /></button>}
           </div>
           <div className="catalog-sort">
             <ArrowDownUp size={17} aria-hidden="true" />
-            <select aria-label="Sort groceries" value={sort} onChange={event => { setSort(event.target.value); setVisible(12) }}>
+            <select aria-label="Sort groceries" value={sort} onChange={event => setView({ ...view, sort: event.target.value, visible: 12 })}>
               <option value="featured">Featured</option>
               <option value="price-asc">Lowest price</option>
               <option value="price-desc">Highest price</option>
@@ -148,7 +167,7 @@ export function Store({ products, loading, error, reload, cart, change, navigate
         </div>
       </div>
       <nav className="categories" aria-label="Grocery categories">
-        {categories.map(option => <button key={option.name} aria-pressed={option === category} onClick={() => { setCategory(option); setVisible(12) }}>
+        {categories.map(option => <button key={option.name} aria-pressed={option === category} onClick={() => setView({ ...view, categoryName: option.name, visible: 12 })}>
           <span className="category-icon"><option.icon size={18} /></span>{option.name}
         </button>)}
       </nav>
@@ -156,25 +175,13 @@ export function Store({ products, loading, error, reload, cart, change, navigate
       {loading && !products.length && <div className="product-grid" aria-hidden="true">{Array.from({ length: 8 }, (_, index) => <div key={index} className="skeleton" />)}</div>}
       {!loading && products.length > 0 && !matches.length && <div className="empty">
         <Search size={34} /><h3>No matching groceries</h3><p>Try a different search or category.</p>
-        <button className="button secondary" onClick={() => { setQuery(''); setCategory(categories[0]); setVisible(12) }}>Clear filters</button>
+        <button className="button secondary" onClick={() => setView(initialCatalogView)}>Clear filters</button>
       </div>}
       <div className="product-grid">
-        {matches.slice(0, visible).map(product => {
-          const quantity = cart[product.id] ?? 0
-          const added = basketFeedback?.id === product.id
-          return <article key={product.id} className="product">
-            <div className="product-image">
-              <ProductImage product={product} />
-              {quantity > 0 && <span key={added ? basketFeedback.sequence : 'in-basket'} className={added ? 'product-basket just-added' : 'product-basket'}><Check size={13} /> In basket</span>}
-            </div>
-            <div className="product-details">
-              <small>{categoryOf(product)}</small><h3>{product.title}</h3>
-              <div className="product-bottom"><strong>{money(product.price)}</strong><Quantity product={product} quantity={quantity} change={change} /></div>
-            </div>
-          </article>
-        })}
+        {matches.slice(0, visible).map(product => <ProductCard key={product.id} product={product}
+          quantity={cart[product.id] ?? 0} {...{ change, navigate, basketFeedback }} />)}
       </div>
-      {matches.length > visible && <button className="button secondary show-more" onClick={() => setVisible(value => value + 12)}>Show more groceries <ChevronDown size={18} /></button>}
+      {matches.length > visible && <button className="button secondary show-more" onClick={() => setView(value => ({ ...value, visible: value.visible + 12 }))}>Show more groceries <ChevronDown size={18} /></button>}
     </section>
   </>
 }

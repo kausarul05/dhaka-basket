@@ -2,14 +2,17 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowRight, Check, Grid2X2, LogOut, Package, ShoppingBasket, Truck, UserRound } from 'lucide-react'
 import { api, readLocal, writeLocal } from './api.js'
-import { Brand, money, Store } from './Store.jsx'
+import { Brand, initialCatalogView, money, Store } from './Store.jsx'
 import { Checkout, Login } from './Checkout.jsx'
 import { Orders } from './Orders.jsx'
+import { BasketDrawer } from './BasketDrawer.jsx'
+import { ProductDetail } from './ProductDetail.jsx'
 import { DeliveryPage, Footer, HelpPage } from './Info.jsx'
 import { cancelBasketFlight, flyProductToBasket } from './basketAnimation.js'
 import { maxQuantity } from '../server/rules.js'
 import './styles.css'
 import './presentation.css'
+import './shopping.css'
 
 const catalogKey = 'dhaka-basket:catalog'
 const cartKey = 'dhaka-basket:cart'
@@ -26,6 +29,8 @@ function App() {
   const [path, setPath] = useState(location.pathname)
   const [products, setProducts] = useState(() => readLocal(catalogKey, []))
   const [cart, setCart] = useState(() => readLocal(cartKey, {}))
+  const [catalogView, setCatalogView] = useState(initialCatalogView)
+  const [basketOpen, setBasketOpen] = useState(false)
   const [catalogLoading, setCatalogLoading] = useState(true)
   const [catalogError, setCatalogError] = useState('')
   const [sessionLoading, setSessionLoading] = useState(true)
@@ -38,6 +43,9 @@ function App() {
   const lines = useMemo(() => products.filter(product => cart[product.id] > 0).map(product => ({ product, quantity: cart[product.id] })), [products, cart])
   const quantity = lines.reduce((sum, line) => sum + line.quantity, 0)
   const subtotal = lines.reduce((sum, line) => sum + line.quantity * line.product.price, 0)
+  const productRoute = path.startsWith('/products/')
+  const productId = Number(/^\/products\/(\d+)$/.exec(path)?.[1])
+  const activeProduct = productRoute ? products.find(product => product.id === productId) : null
 
   async function refreshCatalog() {
     setCatalogLoading(true)
@@ -68,6 +76,7 @@ function App() {
       cancelBasketFlight()
       setPath(location.pathname)
       setBasketFeedback(null)
+      setBasketOpen(false)
     }
     addEventListener('popstate', onPopState)
     refreshCatalog()
@@ -87,7 +96,11 @@ function App() {
   }, [])
   useEffect(() => { if (products.length) writeLocal(catalogKey, products) }, [products])
   useEffect(() => { writeLocal(cartKey, cart) }, [cart])
-  useEffect(() => { document.title = pageTitles[path] ?? pageTitles['/'] }, [path])
+  useEffect(() => {
+    document.title = productRoute
+      ? (activeProduct?.title ?? 'Grocery details') + ' · Dhaka Basket'
+      : pageTitles[path] ?? pageTitles['/']
+  }, [path, productRoute, activeProduct?.title])
   useEffect(() => {
     if (!basketFeedback) return
     const timeout = setTimeout(() => setBasketFeedback(null), 3200)
@@ -96,10 +109,13 @@ function App() {
 
   function go(next) {
     cancelBasketFlight()
-    if (location.pathname !== next || location.hash) history.pushState({}, '', next)
-    setPath(next)
+    if (location.pathname + location.hash !== next) history.pushState({}, '', next)
+    const [nextPath, anchor] = next.split('#')
+    setPath(nextPath)
+    setBasketOpen(false)
     setBasketFeedback(null)
-    window.scrollTo(0, 0)
+    if (anchor) requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView())
+    else window.scrollTo(0, 0)
   }
 
   function navigate(event, next) {
@@ -108,10 +124,20 @@ function App() {
     go(next)
   }
 
+  function reviewBasket(event) {
+    if (event.currentTarget.tagName === 'A') {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+      event.preventDefault()
+    }
+    cancelBasketFlight()
+    setBasketFeedback(null)
+    setBasketOpen(true)
+  }
+
   function change(id, delta, source) {
     const product = products.find(item => item.id === id)
     if (!product) return
-    if (delta > 0 && path === '/' && (cart[id] ?? 0) < Math.min(maxQuantity, product.stock)) {
+    if (delta > 0 && source?.closest('[data-basket-product]') && (cart[id] ?? 0) < Math.min(maxQuantity, product.stock)) {
       flyProductToBasket(source)
       setBasketFeedback({ id, title: product.title, sequence: ++feedbackSequence.current })
     }
@@ -167,14 +193,14 @@ function App() {
                 <span className="account-label">{user.firstName}</span><LogOut size={16} />
               </button>
             : <a className="header-account" href="/login" onClick={event => navigate(event, '/login')} aria-current={path === '/login' ? 'page' : undefined}><UserRound size={18} /><span className="account-label">Sign in</span></a>}
-          <a className="header-basket" href="/checkout" onClick={event => navigate(event, '/checkout')} aria-label={`Basket, ${quantity} items`}>
+          <a className="header-basket" href="/checkout" onClick={reviewBasket} aria-haspopup="dialog" aria-label={`Basket, ${quantity} ${quantity === 1 ? 'item' : 'items'}`}>
             <ShoppingBasket size={19} data-basket-target /><span>Basket</span><b key={quantity} className={basketFeedback ? 'basket-count' : undefined}>{quantity}</b>
           </a>
         </div>
       </div>
     </header>
     <div className="visually-hidden" role="status">{basketFeedback ? basketFeedback.title + ' added. ' : ''}{quantity} {quantity === 1 ? 'item' : 'items'} in your basket</div>
-    <main id="content" className="shell">
+    <main id="content" className="shell" tabIndex={-1}>
       {headerError && <p className="notice warning" role="alert">{headerError}</p>}
       {path === '/checkout' && <>
         {catalogError && lines.length > 0 && <div className="notice warning" role="alert">{catalogError} <button className="text-button" onClick={refreshCatalog}>Retry</button></div>}
@@ -184,19 +210,24 @@ function App() {
       {path === '/login' && <section className="inner-page sign-in-page"><h1>Sign in</h1><section className="panel login-panel">
         <Login onLogin={profile => { updateSession(profile); setConfirmed(null); go('/') }} />
       </section></section>}
-      {path === '/' && <Store {...{ products, cart, change, navigate, basketFeedback }} loading={catalogLoading} error={catalogError} reload={refreshCatalog} onProductsFound={mergeProducts} />}
+      {path === '/' && <Store {...{ products, cart, change, navigate, basketFeedback }}
+        view={catalogView} setView={setCatalogView} loading={catalogLoading} error={catalogError} reload={refreshCatalog} onProductsFound={mergeProducts} />}
+      {productRoute && <ProductDetail key={path} product={activeProduct} {...{ products, cart, change, navigate, basketFeedback }}
+        loading={catalogLoading} error={catalogError} reload={refreshCatalog} openBasket={reviewBasket} />}
       {path === '/delivery' && <DeliveryPage navigate={navigate} />}
       {path === '/help' && <HelpPage navigate={navigate} />}
     </main>
     <Footer navigate={navigate} />
-    {path === '/' && basketFeedback && <div className="basket-toast">
+    {(path === '/' || productRoute) && basketFeedback && <div className="basket-toast">
       <span className="toast-check"><Check size={19} /></span>
       <span className="toast-copy" key={basketFeedback.sequence}><strong>Added to your basket</strong><small>{basketFeedback.title}</small></span>
-      <a href="/checkout" onClick={event => navigate(event, '/checkout')}>View <ArrowRight size={15} /></a>
+      <a href="/checkout" onClick={reviewBasket}>View <ArrowRight size={15} /></a>
     </div>}
-    {path === '/' && quantity > 0 && <a className="mobile-basket" href="/checkout" onClick={event => navigate(event, '/checkout')}>
-      <span><ShoppingBasket size={19} /> View basket · {quantity}</span><strong>{money(subtotal)}</strong>
+    {(path === '/' || productRoute) && quantity > 0 && <a className="mobile-basket" href="/checkout" onClick={event => navigate(event, '/checkout')}>
+      <span><ShoppingBasket size={19} /> Checkout · {quantity}</span><strong>{money(subtotal)}</strong>
     </a>}
+    {basketOpen && <BasketDrawer {...{ lines, quantity, subtotal, change }} close={() => setBasketOpen(false)}
+      checkout={() => go('/checkout')} shop={() => go('/#groceries')} />}
   </>
 }
 

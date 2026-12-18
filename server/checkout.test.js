@@ -34,7 +34,10 @@ test('order API enforces eligibility, capacity, retry safety and account ownersh
       { id: 2, title: 'Eggs', price: 4.5, stock: 20 },
     ] })
   }
-  const server = createApp(db, { fetchUpstream: fakeUpstream }).listen(0, '127.0.0.1')
+  const server = createApp(db, {
+    fetchUpstream: fakeUpstream,
+    snapshot: [{ id: 1, description: 'A bag of pantry rice.' }],
+  }).listen(0, '127.0.0.1')
   await once(server, 'listening')
   t.after(() => { server.close(); db.close() })
   const base = `http://127.0.0.1:${server.address().port}/api`
@@ -47,6 +50,7 @@ test('order API enforces eligibility, capacity, retry safety and account ownersh
   const matches = await (await request('/products?q=RICE%20grains')).json()
   assert.deepEqual(matches.map(product => product.id), [1])
   assert.equal(matches[0].price, 600)
+  assert.equal(matches[0].description, 'A bag of pantry rice.')
   assert.deepEqual(await (await request('/products?q=unavailable')).json(), [])
   assert.equal((await request('/products?q=rice&q=eggs')).status, 400)
 

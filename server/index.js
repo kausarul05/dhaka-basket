@@ -16,7 +16,7 @@ const app = createApp(openDatabase(dbPath), { fetchUpstream, snapshot })
 const dist = fileURLToPath(new URL('../dist/', import.meta.url))
 if (existsSync(dist)) {
   app.use(express.static(dist))
-  app.get(['/checkout', '/orders', '/login', '/delivery', '/help'], (_req, res) => res.sendFile('index.html', { root: dist }))
+  app.get(['/checkout', '/orders', '/login', '/delivery', '/help', '/products/:id'], (_req, res) => res.sendFile('index.html', { root: dist }))
 }
 const port = Number(process.env.PORT ?? 3001)
 app.listen(port, '127.0.0.1', error => {
