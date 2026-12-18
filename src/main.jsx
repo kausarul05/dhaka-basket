@@ -106,6 +106,7 @@ function App() {
         </nav>
       </div>
     </header>
+    <div className="visually-hidden" role="status">{quantity} {quantity === 1 ? 'item' : 'items'} in your basket</div>
     <main id="content" className="shell">
       {headerError && <p className="notice warning" role="alert">{headerError}</p>}
       {path === '/checkout' && <>
