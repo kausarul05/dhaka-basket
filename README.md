@@ -1,6 +1,6 @@
 # Dhaka Basket
 
-A mobile-first grocery storefront for Dhaka. Customers can search the grocery catalog, build a basket, choose a delivery window, and revisit confirmed orders.
+A mobile-first grocery storefront for Dhaka. Customers can search the grocery catalog, build a basket, choose a delivery window, and revisit confirmed orders. Delivery and Help pages explain the booking rules, fees, and coupons.
 
 **Stack** · React, Vite, Express and SQLite via Node's built-in `node:sqlite`.
 
@@ -42,7 +42,8 @@ Run the pricing, scheduling and order API checks with `npm test`.
 - **Delivery windows.** I assumed one-hour windows from 9 AM to 10 PM in Dhaka and a seven-calendar-day booking horizon. The first eligible window starts at least two hours after the current server time. A window can finish at 10 PM. If today's windows have passed the cutoff, checkout offers the next eligible day.
 - **Slot capacity and retries.** Each window has three bookings. Full windows appear disabled. The order API rechecks the slot and inserts the booking inside one SQLite transaction. If another customer fills the slot first, checkout retains the basket and asks for another window. Retrying the same request ID returns the existing order.
 - **Slow connections.** The browser shows its last loaded grocery catalog immediately and refreshes it in the background, so search and filters run locally. Express caches successful DummyJSON catalog responses for 30 minutes and can use the last successful response or the bundled snapshot when DummyJSON is slow. The app uses compact WebP images, lazy-loads most product images, and reserves image space to reduce layout shifts. Loading, empty and retry states cover the catalog, sign-in, windows and order history.
-- **Checkout.** The basket survives reloads. Sign-in, address, delivery time and totals are on one page. The customer explicitly selects a slot. The order API recalculates totals from product IDs and quantities and asks for review if the displayed price changed. Cash on delivery is the assumed payment flow.
+- **Checkout.** The basket survives reloads. Sign-in, address, delivery time and totals are on one page, with a visible progress checklist and a fixed total and order button on phones. The customer explicitly selects a slot. The order API recalculates totals from product IDs and quantities and asks for review if the displayed price changed. Cash on delivery is the assumed payment flow.
+- **Basket feedback.** Adding an item animates its thumbnail toward the basket and confirms the addition beside the updated count. The confirmation remains available with reduced motion enabled, and keyboard focus stays on the quantity control.
 - **Identity.** Express validates credentials through DummyJSON and issues an HTTP-only session cookie. SQLite queries order history by authenticated user ID. The provided DummyJSON accounts are shared demo identities, so demo order history is visible to anyone using the same credentials on that installation.
 - **With more time.** I would time first-time and returning checkout on a throttled connection, validate delivery addresses against a Dhaka service map, and add stock reservations and order status updates.
 
