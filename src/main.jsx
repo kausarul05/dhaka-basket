@@ -109,8 +109,8 @@ function App() {
     <main id="content" className="shell">
       {headerError && <p className="notice warning" role="alert">{headerError}</p>}
       {path === '/checkout' && <>
-        {catalogError && <div className="notice warning" role="alert">{catalogError} <button className="text-button" onClick={refreshCatalog}>Retry</button></div>}
-        <Checkout {...{ user, sessionLoading, lines, change, catalogLoading, refreshCatalog, go }} onLogin={setUser} onOrder={orderPlaced} />
+        {catalogError && lines.length > 0 && <div className="notice warning" role="alert">{catalogError} <button className="text-button" onClick={refreshCatalog}>Retry</button></div>}
+        <Checkout {...{ user, sessionLoading, lines, change, catalogLoading, catalogError, refreshCatalog, go }} onLogin={setUser} onOrder={orderPlaced} />
       </>}
       {path === '/orders' && <Orders key={user?.id} {...{ user, sessionLoading, go }} confirmed={confirmed?.userId === user?.id ? confirmed?.order : null} onLogin={setUser} />}
       {path === '/login' && <section className="inner-page"><h1>Sign in</h1><section className="panel login-panel">

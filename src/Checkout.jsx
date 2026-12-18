@@ -63,7 +63,7 @@ function DeliverySlots({ slots, loading, error, reload, day, setDay, slot, setSl
   </section>
 }
 
-export function Checkout({ user, onLogin, sessionLoading, lines, change, catalogLoading, refreshCatalog, go, onOrder }) {
+export function Checkout({ user, onLogin, sessionLoading, lines, change, catalogLoading, catalogError, refreshCatalog, go, onOrder }) {
   const [slots, setSlots] = useState([])
   const [slotsLoading, setSlotsLoading] = useState(true)
   const [slotsError, setSlotsError] = useState('')
@@ -145,8 +145,11 @@ export function Checkout({ user, onLogin, sessionLoading, lines, change, catalog
     }
   }
 
-  if (!lines.length) return <div className="empty page-empty"><ShoppingBasket size={38} /><h1>{catalogLoading ? 'Loading your basket…' : 'Your basket is empty'}</h1>
-    {!catalogLoading && <button className="button primary" onClick={() => go('/')}>Shop groceries <ArrowRight size={18} /></button>}
+  if (!lines.length) return <div className="empty page-empty"><ShoppingBasket size={38} />
+    <h1>{catalogLoading ? 'Loading your basket…' : catalogError ? 'Could not load your basket' : 'Your basket is empty'}</h1>
+    {!catalogLoading && (catalogError
+      ? <button className="button primary" onClick={refreshCatalog}>Retry loading your basket</button>
+      : <button className="button primary" onClick={() => go('/')}>Shop groceries <ArrowRight size={18} /></button>)}
   </div>
 
   return <section className="inner-page">
