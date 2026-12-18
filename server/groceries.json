@@ -1,0 +1,275 @@
+[
+  {
+    "id": 16,
+    "title": "Apple",
+    "price": 1.99,
+    "stock": 8,
+    "tags": [
+      "fruits"
+    ],
+    "thumbnail": "https://cdn.dummyjson.com/product-images/groceries/apple/thumbnail.webp"
+  },
+  {
+    "id": 17,
+    "title": "Beef Steak",
+    "price": 12.99,
+    "stock": 86,
+    "tags": [
+      "meat"
+    ],
+    "thumbnail": "https://cdn.dummyjson.com/product-images/groceries/beef-steak/thumbnail.webp"
+  },
+  {
+    "id": 18,
+    "title": "Cat Food",
+    "price": 8.99,
+    "stock": 46,
+    "tags": [
+      "pet supplies",
+      "cat food"
+    ],
+    "thumbnail": "https://cdn.dummyjson.com/product-images/groceries/cat-food/thumbnail.webp"
+  },
+  {
+    "id": 19,
+    "title": "Chicken Meat",
+    "price": 9.99,
+    "stock": 97,
+    "tags": [
+      "meat"
+    ],
+    "thumbnail": "https://cdn.dummyjson.com/product-images/groceries/chicken-meat/thumbnail.webp"
+  },
+  {
+    "id": 20,
+    "title": "Cooking Oil",
+    "price": 4.99,
+    "stock": 10,
+    "tags": [
+      "cooking essentials"
+    ],
+    "thumbnail": "https://cdn.dummyjson.com/product-images/groceries/cooking-oil/thumbnail.webp"
+  },
+  {
+    "id": 21,
+    "title": "Cucumber",
+    "price": 1.49,
+    "stock": 84,
+    "tags": [
+      "vegetables"
+    ],
+    "thumbnail": "https://cdn.dummyjson.com/product-images/groceries/cucumber/thumbnail.webp"
+  },
+  {
+    "id": 22,
+    "title": "Dog Food",
+    "price": 10.99,
+    "stock": 71,
+    "tags": [
+      "pet supplies",
+      "dog food"
+    ],
+    "thumbnail": "https://cdn.dummyjson.com/product-images/groceries/dog-food/thumbnail.webp"
+  },
+  {
+    "id": 23,
+    "title": "Eggs",
+    "price": 2.99,
+    "stock": 9,
+    "tags": [
+      "dairy"
+    ],
+    "thumbnail": "https://cdn.dummyjson.com/product-images/groceries/eggs/thumbnail.webp"
+  },
+  {
+    "id": 24,
+    "title": "Fish Steak",
+    "price": 14.99,
+    "stock": 74,
+    "tags": [
+      "seafood"
+    ],
+    "thumbnail": "https://cdn.dummyjson.com/product-images/groceries/fish-steak/thumbnail.webp"
+  },
+  {
+    "id": 25,
+    "title": "Green Bell Pepper",
+    "price": 1.29,
+    "stock": 33,
+    "tags": [
+      "vegetables"
+    ],
+    "thumbnail": "https://cdn.dummyjson.com/product-images/groceries/green-bell-pepper/thumbnail.webp"
+  },
+  {
+    "id": 26,
+    "title": "Green Chili Pepper",
+    "price": 0.99,
+    "stock": 3,
+    "tags": [
+      "vegetables"
+    ],
+    "thumbnail": "https://cdn.dummyjson.com/product-images/groceries/green-chili-pepper/thumbnail.webp"
+  },
+  {
+    "id": 27,
+    "title": "Honey Jar",
+    "price": 6.99,
+    "stock": 34,
+    "tags": [
+      "condiments"
+    ],
+    "thumbnail": "https://cdn.dummyjson.com/product-images/groceries/honey-jar/thumbnail.webp"
+  },
+  {
+    "id": 28,
+    "title": "Ice Cream",
+    "price": 5.49,
+    "stock": 27,
+    "tags": [
+      "desserts"
+    ],
+    "thumbnail": "https://cdn.dummyjson.com/product-images/groceries/ice-cream/thumbnail.webp"
+  },
+  {
+    "id": 29,
+    "title": "Juice",
+    "price": 3.99,
+    "stock": 50,
+    "tags": [
+      "beverages"
+    ],
+    "thumbnail": "https://cdn.dummyjson.com/product-images/groceries/juice/thumbnail.webp"
+  },
+  {
+    "id": 30,
+    "title": "Kiwi",
+    "price": 2.49,
+    "stock": 99,
+    "tags": [
+      "fruits"
+    ],
+    "thumbnail": "https://cdn.dummyjson.com/product-images/groceries/kiwi/thumbnail.webp"
+  },
+  {
+    "id": 31,
+    "title": "Lemon",
+    "price": 0.79,
+    "stock": 31,
+    "tags": [
+      "fruits"
+    ],
+    "thumbnail": "https://cdn.dummyjson.com/product-images/groceries/lemon/thumbnail.webp"
+  },
+  {
+    "id": 32,
+    "title": "Milk",
+    "price": 3.49,
+    "stock": 27,
+    "tags": [
+      "dairy"
+    ],
+    "thumbnail": "https://cdn.dummyjson.com/product-images/groceries/milk/thumbnail.webp"
+  },
+  {
+    "id": 33,
+    "title": "Mulberry",
+    "price": 4.99,
+    "stock": 99,
+    "tags": [
+      "fruits"
+    ],
+    "thumbnail": "https://cdn.dummyjson.com/product-images/groceries/mulberry/thumbnail.webp"
+  },
+  {
+    "id": 34,
+    "title": "Nescafe Coffee",
+    "price": 7.99,
+    "stock": 57,
+    "tags": [
+      "beverages",
+      "coffee"
+    ],
+    "thumbnail": "https://cdn.dummyjson.com/product-images/groceries/nescafe-coffee/thumbnail.webp"
+  },
+  {
+    "id": 35,
+    "title": "Potatoes",
+    "price": 2.29,
+    "stock": 13,
+    "tags": [
+      "vegetables"
+    ],
+    "thumbnail": "https://cdn.dummyjson.com/product-images/groceries/potatoes/thumbnail.webp"
+  },
+  {
+    "id": 36,
+    "title": "Protein Powder",
+    "price": 19.99,
+    "stock": 80,
+    "tags": [
+      "health supplements"
+    ],
+    "thumbnail": "https://cdn.dummyjson.com/product-images/groceries/protein-powder/thumbnail.webp"
+  },
+  {
+    "id": 37,
+    "title": "Red Onions",
+    "price": 1.99,
+    "stock": 82,
+    "tags": [
+      "vegetables"
+    ],
+    "thumbnail": "https://cdn.dummyjson.com/product-images/groceries/red-onions/thumbnail.webp"
+  },
+  {
+    "id": 38,
+    "title": "Rice",
+    "price": 5.99,
+    "stock": 59,
+    "tags": [
+      "grains"
+    ],
+    "thumbnail": "https://cdn.dummyjson.com/product-images/groceries/rice/thumbnail.webp"
+  },
+  {
+    "id": 39,
+    "title": "Soft Drinks",
+    "price": 1.99,
+    "stock": 53,
+    "tags": [
+      "beverages"
+    ],
+    "thumbnail": "https://cdn.dummyjson.com/product-images/groceries/soft-drinks/thumbnail.webp"
+  },
+  {
+    "id": 40,
+    "title": "Strawberry",
+    "price": 3.99,
+    "stock": 46,
+    "tags": [
+      "fruits"
+    ],
+    "thumbnail": "https://cdn.dummyjson.com/product-images/groceries/strawberry/thumbnail.webp"
+  },
+  {
+    "id": 41,
+    "title": "Tissue Paper Box",
+    "price": 2.49,
+    "stock": 86,
+    "tags": [
+      "household essentials"
+    ],
+    "thumbnail": "https://cdn.dummyjson.com/product-images/groceries/tissue-paper-box/thumbnail.webp"
+  },
+  {
+    "id": 42,
+    "title": "Water",
+    "price": 0.99,
+    "stock": 53,
+    "tags": [
+      "beverages"
+    ],
+    "thumbnail": "https://cdn.dummyjson.com/product-images/groceries/water/thumbnail.webp"
+  }
+]

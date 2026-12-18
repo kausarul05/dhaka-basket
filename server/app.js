@@ -1,0 +1,167 @@
+import express from 'express'
+import { createHash, randomBytes } from 'node:crypto'
+import { createCatalog } from './catalog.js'
+import { deliveryWindows, maxQuantity, minimumOrder, totals } from './rules.js'
+
+const slotCapacity = 3
+const sessionAge = 7 * 24 * 60 * 60 * 1000
+const cookieOptions = { httpOnly: true, sameSite: 'strict', path: '/api' }
+const hashToken = token => createHash('sha256').update(token).digest('hex')
+const fail = (status, message, code) => Object.assign(new Error(message), { status, code })
+const displayOrder = row => ({ id: row.id, createdAt: row.created_at, ...JSON.parse(row.details) })
+
+export function createApp(db, { fetchUpstream, snapshot = [] }) {
+  const app = express()
+  app.disable('x-powered-by')
+  app.use('/api', express.json({ limit: '24kb' }))
+  app.use('/api', (_req, res, next) => {
+    res.set('Cache-Control', 'no-store')
+    next()
+  })
+
+  const getCatalog = createCatalog(db, fetchUpstream, snapshot)
+  const session = db.prepare('SELECT user_id, first_name FROM sessions WHERE token_hash = ? AND expires_at > ?')
+  const coupon = db.prepare('SELECT percent FROM coupons WHERE code = ?')
+  const countBookings = db.prepare('SELECT COUNT(*) AS count FROM orders WHERE slot_id = ?')
+  const previousOrder = db.prepare('SELECT * FROM orders WHERE user_id = ? AND request_id = ?')
+  const insertOrder = db.prepare('INSERT INTO orders (user_id, request_id, slot_id, created_at, details) VALUES (?, ?, ?, ?, ?)')
+
+  function tokenOf(req) {
+    return /(?:^|;\s*)basket_session=([\da-f]{64})(?:;|$)/.exec(req.headers.cookie ?? '')?.[1]
+  }
+
+  function requireUser(req, _res, next) {
+    const token = tokenOf(req)
+    const user = token && session.get(hashToken(token), Date.now())
+    if (!user) throw fail(401, 'Sign in to continue.')
+    req.user = user
+    next()
+  }
+
+  async function quote(body) {
+    const { items, code = '' } = body ?? {}
+    if (!Array.isArray(items) || items.length < 1 || items.length > 60 || typeof code !== 'string' || code.length > 32) {
+      throw fail(400, 'Check your cart and coupon code.')
+    }
+    const catalog = new Map((await getCatalog()).map(product => [product.id, product]))
+    const ids = new Set()
+    const lines = items.map(item => {
+      const product = catalog.get(item?.id)
+      const quantity = item?.quantity
+      if (!product || ids.has(item.id) || !Number.isInteger(quantity) || quantity < 1 || quantity > maxQuantity) {
+        throw fail(400, 'One or more cart items are invalid.')
+      }
+      if (quantity > product.stock) throw fail(409, `Only ${product.stock} available for ${product.title}.`)
+      ids.add(item.id)
+      return { id: product.id, title: product.title, price: product.price, quantity }
+    })
+    const normalizedCode = code.trim().toUpperCase()
+    const offer = normalizedCode && coupon.get(normalizedCode)
+    if (normalizedCode && !offer) throw fail(422, 'This coupon code is unavailable.')
+    const subtotal = lines.reduce((total, item) => total + item.price * item.quantity, 0)
+    return { lines, code: normalizedCode, percent: offer?.percent ?? 0, ...totals(subtotal, offer?.percent) }
+  }
+
+  app.get('/api/products', async (_req, res) => {
+    res.json(await getCatalog())
+  })
+
+  app.post('/api/login', async (req, res) => {
+    const { username, password } = req.body ?? {}
+    if (typeof username !== 'string' || !username.trim() || typeof password !== 'string' || !password || username.length > 100 || password.length > 200) {
+      throw fail(400, 'Enter your username and password.')
+    }
+    let response
+    try {
+      response = await fetchUpstream('/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: username.trim(), password }),
+      })
+    } catch {
+      throw fail(503, 'The sign-in service is temporarily unavailable. Please try again.')
+    }
+    if ([400, 401, 403].includes(response.status)) throw fail(401, 'Username or password is incorrect.')
+    if (!response.ok) throw fail(503, 'The sign-in service is temporarily unavailable. Please try again.')
+    const profile = await response.json()
+    if (!Number.isSafeInteger(profile.id) || typeof profile.firstName !== 'string' || !profile.accessToken) {
+      throw fail(502, 'The sign-in service returned an unexpected response.')
+    }
+
+    const oldToken = tokenOf(req)
+    if (oldToken) db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hashToken(oldToken))
+    const token = randomBytes(32).toString('hex')
+    const now = Date.now()
+    db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(now)
+    db.prepare('INSERT INTO sessions VALUES (?, ?, ?, ?)').run(hashToken(token), profile.id, profile.firstName, now + sessionAge)
+    res.cookie('basket_session', token, { ...cookieOptions, secure: req.secure, maxAge: sessionAge })
+    res.json({ firstName: profile.firstName })
+  })
+
+  app.get('/api/session', requireUser, (req, res) => res.json({ firstName: req.user.first_name }))
+
+  app.post('/api/logout', (req, res) => {
+    const token = tokenOf(req)
+    if (token) db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hashToken(token))
+    res.clearCookie('basket_session', { ...cookieOptions, secure: req.secure }).sendStatus(204)
+  })
+
+  app.get('/api/slots', (_req, res) => {
+    res.json(deliveryWindows().map(window => ({
+      ...window, available: Math.max(0, slotCapacity - countBookings.get(window.id).count),
+    })))
+  })
+
+  app.post('/api/coupons/validate', async (req, res) => res.json(await quote(req.body)))
+
+  app.get('/api/orders', requireUser, (req, res) => {
+    const orders = db.prepare('SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC').all(req.user.user_id)
+    res.json(orders.map(displayOrder))
+  })
+
+  app.post('/api/orders', requireUser, async (req, res) => {
+    const { requestId, slotId, address = '' } = req.body ?? {}
+    if (typeof requestId !== 'string' || !/^[\da-f-]{36}$/i.test(requestId) || typeof address !== 'string' || address.trim().length < 10 || address.length > 240) {
+      throw fail(400, 'Enter a delivery address with at least 10 characters.')
+    }
+    const userId = req.user.user_id
+    const existing = previousOrder.get(userId, requestId)
+    if (existing) return res.json(displayOrder(existing))
+    const pricing = await quote(req.body)
+    if (!pricing.meetsMinimum) throw fail(422, `Your items must total at least ৳${minimumOrder} after discounts.`)
+
+    db.exec('BEGIN IMMEDIATE')
+    let order
+    let created = false
+    try {
+      order = previousOrder.get(userId, requestId)
+      if (!order) {
+        const window = deliveryWindows().find(candidate => candidate.id === slotId)
+        if (!window || countBookings.get(window.id).count >= slotCapacity) {
+          throw fail(409, 'That delivery window filled up or expired. Choose another time.', 'SLOT_UNAVAILABLE')
+        }
+        const date = new Date().toISOString()
+        const details = { ...pricing, slot: window, address: address.trim() }
+        const { lastInsertRowid } = insertOrder.run(userId, requestId, window.id, date, JSON.stringify(details))
+        order = { id: lastInsertRowid, created_at: date, details: JSON.stringify(details) }
+        created = true
+      }
+      db.exec('COMMIT')
+    } catch (error) {
+      db.exec('ROLLBACK')
+      throw error
+    }
+    res.status(created ? 201 : 200).json(displayOrder(order))
+  })
+
+  app.use('/api', (_req, res) => res.status(404).json({ message: 'API endpoint not found.' }))
+  app.use((error, _req, res, _next) => {
+    if (!error.status) console.error(error)
+    res.status(error.status ?? 500).json({
+      message: error.status ? error.message : 'Something went wrong. Please try again.',
+      code: error.code,
+    })
+  })
+  return app
+}
+
