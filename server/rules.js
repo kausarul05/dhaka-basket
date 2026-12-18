@@ -11,7 +11,8 @@ const dhakaDate = new Intl.DateTimeFormat('en-CA', {
 })
 
 export function deliveryWindows(now = Date.now()) {
-  const today = Date.parse(dhakaDate.format(now) + 'T00:00:00+06:00')
+  const parts = Object.fromEntries(dhakaDate.formatToParts(now).map(({ type, value }) => [type, value]))
+  const today = Date.parse(`${parts.year}-${parts.month}-${parts.day}T00:00:00+06:00`)
   const windows = []
   for (let day = 0; day < 7; day++) {
     for (let startHour = 9; startHour < 22; startHour++) {
