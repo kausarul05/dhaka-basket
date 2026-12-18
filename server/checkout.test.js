@@ -70,6 +70,8 @@ test('order API enforces eligibility, capacity, retry safety and account ownersh
   assert.deepEqual(parallel.map(response => response.status).sort(), [201, 201, 201, 409])
   const [nextSlot] = (await (await request('/slots')).json()).filter(window => window.available)
   const orderPayload = { ...payload, slotId: nextSlot.id }
+  const invalidReference = await request('/orders', firstCookie, { ...orderPayload, requestId: '-'.repeat(36) })
+  assert.equal(invalidReference.status, 400)
   const created = await request('/orders', firstCookie, orderPayload)
   const retry = await request('/orders', firstCookie, orderPayload)
   assert.equal(created.status, 201)
