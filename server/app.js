@@ -67,7 +67,8 @@ export function createApp(db, { fetchUpstream, snapshot = [] }) {
     const catalog = await getCatalog()
     res.json(catalog.map(product => ({
       ...product,
-      thumbnail: bundledImages.get(product.id) === product.thumbnail ? '/images/' + product.id + '.webp' : product.thumbnail,
+      thumbnail: product.thumbnail && bundledImages.get(product.id) === product.thumbnail
+        ? '/images/' + product.id + '.webp' : product.thumbnail,
     })))
   })
 
