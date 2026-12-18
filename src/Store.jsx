@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useLayoutEffect, useRef, useState } from 'react'
 import { Apple, ArrowRight, Beef, Check, ChevronDown, Coffee, Drumstick, Egg, Fish, Grid2X2, Leaf, Milk, Minus, Package, Plus, Search, ShoppingBasket, Sprout, Truck, Wallet, X, Clock3 } from 'lucide-react'
 import { maxQuantity } from '../server/rules.js'
 
@@ -28,13 +28,29 @@ export function ProductImage({ product, className = '', eager = false }) {
 
 export function Quantity({ product, quantity, change, disabled = false }) {
   const limit = Math.min(product.stock, maxQuantity)
+  const moveFocus = useRef(false)
+  const add = useRef(null)
+  const remove = useRef(null)
+  useLayoutEffect(() => {
+    if (!moveFocus.current) return
+    moveFocus.current = false
+    const next = add.current?.disabled ? remove.current : add.current
+    next?.focus()
+  }, [quantity])
+
   return quantity > 0
     ? <div className="quantity">
-        <button aria-label={`Remove one ${product.title}`} disabled={disabled} onClick={() => change(product.id, -1)}><Minus size={16} /></button>
+        <button ref={remove} aria-label={`Remove one ${product.title}`} disabled={disabled} onClick={event => {
+          moveFocus.current = quantity === 1 && event.detail === 0
+          change(product.id, -1)
+        }}><Minus size={16} /></button>
         <span aria-label="Quantity">{quantity}</span>
-        <button aria-label={`Add one ${product.title}`} disabled={disabled || quantity >= limit} onClick={() => change(product.id, 1)}><Plus size={16} /></button>
+        <button ref={add} aria-label={`Add one ${product.title}`} disabled={disabled || quantity >= limit} onClick={event => change(product.id, 1, event.currentTarget)}><Plus size={16} /></button>
       </div>
-    : <button className="add-button" aria-label={`Add ${product.title} to basket`} disabled={disabled || !limit} onClick={() => change(product.id, 1)}>
+    : <button ref={add} className="add-button" aria-label={`Add ${product.title} to basket`} disabled={disabled || !limit} onClick={event => {
+        moveFocus.current = event.detail === 0
+        change(product.id, 1, event.currentTarget)
+      }}>
         {limit ? <><Plus size={17} /> Add</> : 'Sold out'}
       </button>
 }
@@ -43,7 +59,7 @@ function categoryOf(product) {
   return categories.slice(1).find(category => category.tags.some(tag => product.tags?.includes(tag)))?.name ?? 'Groceries'
 }
 
-export function Store({ products, loading, error, reload, cart, change }) {
+export function Store({ products, loading, error, reload, cart, change, navigate, basketFeedback }) {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState(categories[0])
   const [visible, setVisible] = useState(12)
@@ -62,7 +78,10 @@ export function Store({ products, loading, error, reload, cart, change }) {
         <span className="hero-kicker"><Leaf size={16} /> Grocery delivery in Dhaka</span>
         <h1>Fresh groceries,<br />on your schedule.</h1>
         <p>Find your everyday essentials and pick a delivery time that works for you.</p>
-        <a className="button light" href="#groceries">Shop groceries <ArrowRight size={18} /></a>
+        <div className="hero-actions">
+          <a className="button light" href="#groceries">Shop groceries <ArrowRight size={18} /></a>
+          <a className="hero-delivery" href="/delivery" onClick={event => navigate(event, '/delivery')}>Delivery details</a>
+        </div>
       </div>
       <div className="hero-art" aria-hidden="true">
         <span className="hero-orbit orbit-one" />
@@ -100,7 +119,10 @@ export function Store({ products, loading, error, reload, cart, change }) {
       </div>}
       <div className="product-grid">
         {matches.slice(0, visible).map(product => <article key={product.id} className="product">
-          <div className="product-image"><ProductImage product={product} /></div>
+          <div className="product-image">
+            <ProductImage product={product} />
+            {basketFeedback?.id === product.id && <span key={basketFeedback.sequence} className="product-added" aria-hidden="true"><Check size={18} /></span>}
+          </div>
           <div className="product-details">
             <small>{categoryOf(product)}</small><h3>{product.title}</h3>
             <div className="product-bottom"><strong>{money(product.price)}</strong><Quantity product={product} quantity={cart[product.id] ?? 0} change={change} /></div>

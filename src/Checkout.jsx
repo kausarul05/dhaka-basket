@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, Clock3, MapPin, Package, ShieldCheck, ShoppingBasket } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Banknote, CalendarDays, Check, CheckCircle2, Clock3, LockKeyhole, MapPin, Package, ShieldCheck, ShoppingBasket, TicketPercent, Truck, UserRound } from 'lucide-react'
 import { api } from './api.js'
-import { money, Quantity, Success } from './Store.jsx'
-import { dhakaZone, minimumOrder, totals } from '../server/rules.js'
+import { money, ProductImage, Quantity, Success } from './Store.jsx'
+import { dhakaZone, freeDeliveryAbove, minimumOrder, totals } from '../server/rules.js'
 
 const dayLabel = new Intl.DateTimeFormat('en-GB', { timeZone: dhakaZone, weekday: 'short', day: 'numeric', month: 'short' })
 const timeLabel = new Intl.DateTimeFormat('en-US', { timeZone: dhakaZone, hour: 'numeric', minute: '2-digit' })
@@ -40,9 +40,11 @@ export function Login({ onLogin }) {
 
 function DeliverySlots({ slots, loading, error, reload, day, setDay, slot, setSlot }) {
   const days = [...new Set(slots.map(window => dayLabel.format(new Date(window.id))))]
-  return <section className="panel">
-    <h2><CalendarDays size={21} /> Delivery time</h2>
-    <p>Choose a one-hour window. Times are in Dhaka.</p>
+  return <section className="panel checkout-panel">
+    <div className="checkout-panel-head">
+      <span className="feature-icon"><CalendarDays size={22} /></span>
+      <div><h2>Delivery time</h2><p>Choose a one-hour window in Dhaka time.</p></div>
+    </div>
     {loading && <p role="status">Loading delivery windows…</p>}
     {error && <div className="notice warning" role="alert">{error} <button className="text-button" onClick={reload}>Retry</button></div>}
     {!loading && slots.length === 0 && !error && <p>No delivery windows are available.</p>}
@@ -55,7 +57,7 @@ function DeliverySlots({ slots, loading, error, reload, day, setDay, slot, setSl
       <div className="slot-grid" aria-label="Available delivery windows">
         {slots.filter(window => dayLabel.format(new Date(window.id)) === day).map(window =>
           <button key={window.id} type="button" aria-pressed={slot === window.id} disabled={!window.available} onClick={() => setSlot(window.id)}>
-            {slotLabel(window)}{!window.available && <small>Full</small>}
+            {slot === window.id && <Check size={15} aria-hidden="true" />}{slotLabel(window)}{!window.available && <small>Full</small>}
           </button>
         )}
       </div>
@@ -75,12 +77,22 @@ export function Checkout({ user, onLogin, sessionLoading, lines, change, catalog
   const [couponBusy, setCouponBusy] = useState(false)
   const [couponError, setCouponError] = useState('')
   const [error, setError] = useState('')
+  const orderError = useRef(null)
   const submission = useRef()
   const placing = useRef(false)
   const [busy, setBusy] = useState(false)
   const items = lines.map(({ product, quantity }) => ({ id: product.id, quantity }))
   const price = totals(lines.reduce((sum, { product, quantity }) => sum + product.price * quantity, 0), coupon?.percent)
   const couponNeedsReview = coupon && !price.meetsMinimum
+  const orderDisabled = !user || !slot || !price.meetsMinimum || busy || couponBusy || catalogLoading
+  const freeDeliveryTarget = freeDeliveryAbove + 1
+  const freeDeliveryRemaining = Math.max(0, freeDeliveryTarget - price.merchandise)
+  const itemCount = lines.reduce((sum, line) => sum + line.quantity, 0)
+  const checkoutSteps = [
+    { title: 'Account', icon: UserRound, complete: Boolean(user) },
+    { title: 'Address', icon: MapPin, complete: address.trim().length >= 10 },
+    { title: 'Delivery time', icon: CalendarDays, complete: Boolean(slot) },
+  ]
 
   async function loadSlots() {
     setSlotsLoading(true)
@@ -99,6 +111,7 @@ export function Checkout({ user, onLogin, sessionLoading, lines, change, catalog
   }
 
   useEffect(() => { loadSlots() }, [])
+  useEffect(() => { if (error) orderError.current?.focus() }, [error])
 
   async function applyCoupon(event) {
     event.preventDefault()
@@ -152,19 +165,32 @@ export function Checkout({ user, onLogin, sessionLoading, lines, change, catalog
       : <button className="button primary" onClick={() => go('/')}>Shop groceries <ArrowRight size={18} /></button>)}
   </div>
 
-  return <section className="inner-page">
+  return <section className="inner-page checkout-page">
     <button className="text-button back" onClick={() => go('/')}><ArrowLeft size={17} /> Continue shopping</button>
-    <h1>Checkout</h1>
+    <div className="checkout-title">
+      <div><h1>Checkout</h1><p>Confirm your address and choose when your groceries arrive.</p></div>
+      <span><LockKeyhole size={15} /> {user ? `Signed in as ${user.firstName}` : 'Sign in to place your order'}</span>
+    </div>
+    <ol className="checkout-steps" aria-label="Checkout progress">
+      {checkoutSteps.map(({ title, icon: Icon, complete }) => <li key={title} className={complete ? 'is-complete' : undefined}>
+        <span className="step-icon">{complete ? <Check size={17} /> : <Icon size={17} />}</span>
+        <span>{title}</span><span className="visually-hidden">{complete ? ' complete' : ' pending'}</span>
+      </li>)}
+    </ol>
     <div className="checkout-layout">
       <div className="checkout-main">
-        {!user && <section className="panel">
-          <h2><ShieldCheck size={21} /> Sign in</h2>
+        {!user && <section className="panel checkout-panel">
+          <div className="checkout-panel-head"><span className="feature-icon"><ShieldCheck size={22} /></span>
+            <div><h2>Sign in</h2><p>Use your account to place an order and see it later in My Orders.</p></div>
+          </div>
           {sessionLoading ? <p role="status">Checking your session…</p> : <Login onLogin={onLogin} />}
         </section>}
         <form id="place-order" onSubmit={placeOrder}>
           <fieldset disabled={busy}>
-            <section className="panel">
-              <h2><MapPin size={21} /> Delivery address</h2>
+            <section className="panel checkout-panel">
+              <div className="checkout-panel-head"><span className="feature-icon"><MapPin size={22} /></span>
+                <div><h2>Delivery address</h2><p>Include the house, road and area so the driver can find you.</p></div>
+              </div>
               <label className="address-label">Dhaka delivery address
                 <input value={address} onChange={event => setAddress(event.target.value)} minLength={10} maxLength={240}
                   required autoComplete="street-address" placeholder="House, road and area" />
@@ -174,22 +200,29 @@ export function Checkout({ user, onLogin, sessionLoading, lines, change, catalog
           </fieldset>
         </form>
       </div>
-      <aside className="panel summary">
-        <h2><ShoppingBasket size={21} /> Your basket</h2>
+      <aside className="panel summary checkout-summary" aria-label="Order summary">
+        <div className="checkout-panel-head"><span className="feature-icon"><ShoppingBasket size={22} /></span>
+          <div><h2>Your basket</h2><p>{itemCount} {itemCount === 1 ? 'item' : 'items'}</p></div>
+        </div>
         <div className="cart-lines">
           {lines.map(({ product, quantity }) => <div key={product.id} className="cart-line">
+            <span className="cart-thumbnail"><ProductImage product={product} /></span>
             <div><strong>{product.title}</strong><small>{money(product.price)} each</small></div>
             <Quantity product={product} quantity={quantity} change={change} disabled={busy} />
           </div>)}
         </div>
         <form className="coupon-field" onSubmit={applyCoupon}>
           {coupon ? <div className="applied"><CheckCircle2 size={18} /> {coupon.code} applied <button type="button" className="text-button" disabled={busy} onClick={() => { setCoupon(null); setCode(''); setCouponError('') }}>Remove</button></div>
-            : <label>Coupon code
+            : <label><span className="coupon-label"><TicketPercent size={18} /> Coupon code</span>
               <span><input value={code} maxLength={32} onChange={event => { setCode(event.target.value); setCouponError('') }} placeholder="e.g. FRESH10" disabled={couponBusy || busy} />
               <button type="submit" className="button secondary" disabled={couponBusy || busy || !code.trim()}>{couponBusy ? 'Checking…' : 'Apply'}</button></span>
             </label>}
           {couponError && <p className="notice warning" role="alert">{couponError}</p>}
         </form>
+        <div className="delivery-meter">
+          <span><Truck size={17} /> {freeDeliveryRemaining ? `Add ${money(freeDeliveryRemaining)} more for free delivery` : 'You unlocked free delivery'}</span>
+          <progress value={Math.min(price.merchandise, freeDeliveryTarget)} max={freeDeliveryTarget} aria-label="Progress toward free delivery" />
+        </div>
         <dl className="totals">
           <div><dt>Subtotal</dt><dd>{money(price.subtotal)}</dd></div>
           {coupon && <div><dt>Discount</dt><dd>−{money(price.discount)}</dd></div>}
@@ -197,10 +230,15 @@ export function Checkout({ user, onLogin, sessionLoading, lines, change, catalog
           <div className="grand-total"><dt>Total</dt><dd>{money(price.total)}</dd></div>
         </dl>
         {!price.meetsMinimum && <p className="notice warning" role="status">{couponNeedsReview ? 'After the coupon, your basket is' : 'Your basket is'} {money(minimumOrder - price.merchandise)} below the minimum. {couponNeedsReview ? 'Add groceries or remove the coupon.' : 'Add more groceries to check out.'}</p>}
-        {error && <p className="notice warning" role="alert">{error}</p>}
-        <button className="button primary place" form="place-order" disabled={!user || !slot || !price.meetsMinimum || busy || couponBusy || catalogLoading}>{busy ? 'Placing order…' : 'Place order'} <ArrowRight size={18} /></button>
+        {error && <p ref={orderError} tabIndex={-1} className="notice warning" role="alert">{error}</p>}
+        <button className="button primary place desktop-place" form="place-order" disabled={orderDisabled}>{busy ? 'Placing order…' : 'Place order'} <ArrowRight size={18} /></button>
         {(!user || !slot) && <p className="checkout-hint">{!user ? 'Sign in to place your order.' : 'Choose a delivery time to continue.'}</p>}
+        <p className="payment-note"><Banknote size={18} /> Cash on delivery</p>
       </aside>
+    </div>
+    <div className="checkout-dock">
+      <div><small>Total</small><strong>{money(price.total)}</strong></div>
+      <button className="button primary" form="place-order" disabled={orderDisabled}>{busy ? 'Placing order…' : 'Place order'} <ArrowRight size={18} /></button>
     </div>
   </section>
 }
