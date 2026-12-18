@@ -137,10 +137,10 @@ export function createApp(db, { fetchUpstream, snapshot = [] }) {
     const existing = previousOrder.get(userId, requestId)
     if (existing) return res.json(displayOrder(existing))
     const pricing = await quote(req.body)
-    if (!pricing.meetsMinimum) throw fail(422, `Your items must total at least ৳${minimumOrder} after discounts.`)
     if (expectedTotal !== undefined && expectedTotal !== pricing.total) {
       throw fail(409, 'Your basket price changed. Review your updated total before placing the order.', 'PRICE_CHANGED')
     }
+    if (!pricing.meetsMinimum) throw fail(422, `Your items must total at least ৳${minimumOrder} after discounts.`)
 
     db.exec('BEGIN IMMEDIATE')
     let order
