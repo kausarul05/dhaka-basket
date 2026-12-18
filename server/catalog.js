@@ -21,12 +21,16 @@ export function createCatalog(db, fetchUpstream, snapshot = []) {
 
   return async function getCatalog() {
     const saved = read.get()
-    if (saved && Date.now() - saved.fetched_at < maxAge) return JSON.parse(saved.products)
+    const savedProducts = saved && JSON.parse(saved.products)
+    if (saved && Date.now() - saved.fetched_at < maxAge) return savedProducts
     refresh ??= fetchCatalog().finally(() => { refresh = undefined })
+    if (savedProducts) {
+      refresh.catch(() => {})
+      return savedProducts
+    }
     try {
       return await refresh
     } catch {
-      if (saved) return JSON.parse(saved.products)
       if (snapshot.length) return snapshot
       throw Object.assign(new Error('The grocery catalog is temporarily unavailable. Please try again.'), { status: 503 })
     }
